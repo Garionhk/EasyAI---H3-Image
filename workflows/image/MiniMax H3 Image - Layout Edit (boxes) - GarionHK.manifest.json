@@ -1,0 +1,102 @@
+{
+  "version": 3,
+  "name": "MiniMax H3 Image - Layout Edit (boxes)",
+  "mode": "image",
+  "engine": "minimax-h3-image",
+  "bindings": {
+    "prompt": [
+      {
+        "node": "43",
+        "input": "value"
+      }
+    ],
+    "image_in": [
+      {
+        "node": "130",
+        "input": "image"
+      }
+    ],
+    "image_in_2": [
+      {
+        "node": "110",
+        "input": "image"
+      }
+    ],
+    "image_in_3": [
+      {
+        "node": "120",
+        "input": "image"
+      }
+    ],
+    "model": [
+      {
+        "node": "29",
+        "input": "unet_name"
+      }
+    ],
+    "ratio": [
+      {
+        "node": "95",
+        "input": "aspect_ratio"
+      }
+    ],
+    "megapixels": [
+      {
+        "node": "95",
+        "input": "megapixels"
+      }
+    ],
+    "seed": [
+      {
+        "node": "38",
+        "input": "seed"
+      }
+    ],
+    "enhancer": [
+      {
+        "node": "44",
+        "input": "json_string"
+      }
+    ],
+    "boxes": [
+      {
+        "node": "100",
+        "input": "image"
+      }
+    ],
+    "layout": [
+      {
+        "node": "45",
+        "input": "value"
+      }
+    ],
+    "output": [
+      {
+        "node": "9",
+        "input": "filename_prefix"
+      }
+    ]
+  },
+  "labels": {
+    "image_in": "Scene - the boxes are drawn on it",
+    "image_in_2": "Picture 2",
+    "image_in_3": "Picture 3"
+  },
+  "optional_slots": [
+    "image_in",
+    "image_in_2",
+    "image_in_3"
+  ],
+  "length_unit": "frames",
+  "fps": 16,
+  "grow": [],
+  "expose": [
+    "prompt",
+    "image_in",
+    "image_in_2",
+    "image_in_3"
+  ],
+  "ambiguous": [],
+  "autodetected": false,
+  "notes": "Draw boxes and say what goes in each, e.g. \"picture 2 a man lying on the sofa\". EasyAI draws them as <Picture 1>. Uses the uncensored text encoder."
+}

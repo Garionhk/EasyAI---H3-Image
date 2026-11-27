@@ -1,0 +1,61 @@
+{
+  "version": 3,
+  "name": "MiniMax H3 Image - Text to Image Uncensored",
+  "mode": "image",
+  "engine": "minimax-h3-image",
+  "bindings": {
+    "prompt": [
+      {
+        "node": "23:24",
+        "input": "value"
+      }
+    ],
+    "model": [
+      {
+        "node": "23:1",
+        "input": "unet_name"
+      }
+    ],
+    "ratio": [
+      {
+        "node": "125:94",
+        "input": "aspect_ratio"
+      }
+    ],
+    "megapixels": [
+      {
+        "node": "125:94",
+        "input": "megapixels"
+      }
+    ],
+    "seed": [
+      {
+        "node": "23:7",
+        "input": "seed"
+      }
+    ],
+    "enhancer": [
+      {
+        "node": "23:26",
+        "input": "json_string"
+      }
+    ],
+    "output": [
+      {
+        "node": "9",
+        "input": "filename_prefix"
+      }
+    ]
+  },
+  "labels": {},
+  "optional_slots": [],
+  "length_unit": "frames",
+  "fps": 16,
+  "grow": [],
+  "expose": [
+    "prompt"
+  ],
+  "ambiguous": [],
+  "autodetected": false,
+  "notes": "Text to Image with the uncensored text encoder."
+}

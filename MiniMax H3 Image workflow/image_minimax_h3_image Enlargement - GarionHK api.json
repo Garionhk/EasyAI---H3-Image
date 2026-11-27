@@ -1,0 +1,304 @@
+{
+  "29": {
+    "inputs": {
+      "unet_name": "minimax h3\\minimax_h3_image_pruned_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Load Diffusion Model",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "30": {
+    "inputs": {
+      "clip_name": "minimax h3\\qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+      "type": "minimax",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Load CLIP",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "31": {
+    "inputs": {
+      "vae_name": "minimax h3\\minimax_h3_image_vae_fp16.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "32": {
+    "inputs": {
+      "prompt": [
+        "43",
+        0
+      ],
+      "width": [
+        "50",
+        0
+      ],
+      "height": [
+        "50",
+        1
+      ],
+      "clip": [
+        "30",
+        0
+      ],
+      "vae": [
+        "31",
+        0
+      ],
+      "images.image_1": [
+        "48",
+        0
+      ]
+    },
+    "class_type": "MiniMaxH3ImageConditioning",
+    "_meta": {
+      "title": "MiniMax H3 Image Conditioning",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "33": {
+    "inputs": {
+      "conditioning": [
+        "32",
+        0
+      ]
+    },
+    "class_type": "ConditioningZeroOut",
+    "_meta": {
+      "title": "Conditioning Zero Out",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "38": {
+    "inputs": {
+      "seed": 356075619486954,
+      "steps": 6,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "normal",
+      "denoise": 1,
+      "model": [
+        "29",
+        0
+      ],
+      "positive": [
+        "32",
+        0
+      ],
+      "negative": [
+        "33",
+        0
+      ],
+      "latent_image": [
+        "32",
+        1
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "42": {
+    "inputs": {
+      "samples": [
+        "38",
+        0
+      ],
+      "vae": [
+        "31",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "43": {
+    "inputs": {
+      "value": "Enhance and upscale the provided photograph <picture 1> to the highest possible resolution and visual quality. Transform it into a crisp, highly detailed, professional-quality photograph while faithfully preserving the original image."
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Text (user_prompt)",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "45": {
+    "inputs": {
+      "image": "img_00020_.jpg"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Load Image",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "48": {
+    "inputs": {
+      "resize_type": "scale to multiple",
+      "resize_type.multiple": 32,
+      "scale_method": "area",
+      "input": [
+        "127",
+        0
+      ]
+    },
+    "class_type": "ResizeImageMaskNode",
+    "_meta": {
+      "title": "Resize Image/Mask",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "50": {
+    "inputs": {
+      "image": [
+        "48",
+        0
+      ]
+    },
+    "class_type": "GetImageSize",
+    "_meta": {
+      "title": "Get Image Size",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "127": {
+    "inputs": {
+      "resize_type": "scale dimensions",
+      "resize_type.width": [
+        "126:102",
+        0
+      ],
+      "resize_type.height": [
+        "126:104",
+        0
+      ],
+      "resize_type.crop": "center",
+      "scale_method": "area",
+      "input": [
+        "45",
+        0
+      ]
+    },
+    "class_type": "ResizeImageMaskNode",
+    "_meta": {
+      "title": "Resize Image/Mask",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "129": {
+    "inputs": {
+      "filename_prefix": "MiniMax H3 Image Enlarger",
+      "output_folder": "output",
+      "caption_file_extension": ".txt",
+      "format": "jpeg (no metadata)",
+      "quality": 90,
+      "images": [
+        "42",
+        0
+      ]
+    },
+    "class_type": "SaveImageKJ",
+    "_meta": {
+      "title": "Save Image KJ",
+      "cnr_id": "comfyui-workflow-encrypt",
+      "ver": "5ec45fdac73d8bd6d732af76bbe81c94413b3e36"
+    }
+  },
+  "126:103": {
+    "inputs": {
+      "value": 50
+    },
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "Float",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "126:104": {
+    "inputs": {
+      "expression": "round(sqrt(b / a * c * 1000000) / 32) * 32",
+      "a": [
+        "126:128",
+        0
+      ],
+      "b": [
+        "126:128",
+        1
+      ],
+      "c": [
+        "126:103",
+        0
+      ]
+    },
+    "class_type": "MathExpression|pysssss",
+    "_meta": {
+      "title": "Height",
+      "cnr_id": "comfyui-custom-scripts",
+      "ver": "1.2.5"
+    }
+  },
+  "126:102": {
+    "inputs": {
+      "expression": "round(sqrt(a / b * c * 1000000) / 32) * 32",
+      "a": [
+        "126:128",
+        0
+      ],
+      "b": [
+        "126:128",
+        1
+      ],
+      "c": [
+        "126:103",
+        0
+      ]
+    },
+    "class_type": "MathExpression|pysssss",
+    "_meta": {
+      "title": "Width",
+      "cnr_id": "comfyui-custom-scripts",
+      "ver": "1.2.5"
+    }
+  },
+  "126:128": {
+    "inputs": {
+      "image": [
+        "45",
+        0
+      ]
+    },
+    "class_type": "GetImageSize",
+    "_meta": {
+      "title": "Get Image Size",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  }
+}

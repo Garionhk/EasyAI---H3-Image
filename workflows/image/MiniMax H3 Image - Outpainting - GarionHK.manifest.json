@@ -1,0 +1,64 @@
+{
+  "version": 3,
+  "name": "MiniMax H3 Image - Outpainting",
+  "mode": "image",
+  "engine": "minimax-h3-image",
+  "bindings": {
+    "prompt": [
+      {
+        "node": "43",
+        "input": "value"
+      }
+    ],
+    "image_in": [
+      {
+        "node": "138",
+        "input": "image"
+      }
+    ],
+    "model": [
+      {
+        "node": "29",
+        "input": "unet_name"
+      }
+    ],
+    "ratio": [
+      {
+        "node": "136:131",
+        "input": "aspect_ratio"
+      }
+    ],
+    "megapixels": [
+      {
+        "node": "136:131",
+        "input": "megapixels"
+      }
+    ],
+    "seed": [
+      {
+        "node": "38",
+        "input": "seed"
+      }
+    ],
+    "output": [
+      {
+        "node": "9",
+        "input": "filename_prefix"
+      }
+    ]
+  },
+  "labels": {
+    "image_in": "Picture to expand"
+  },
+  "optional_slots": [],
+  "length_unit": "frames",
+  "fps": 16,
+  "grow": [],
+  "expose": [
+    "prompt",
+    "image_in"
+  ],
+  "ambiguous": [],
+  "autodetected": false,
+  "notes": "Choose the new shape; the picture is padded to it and the border is filled in. The prompt helper always runs here."
+}

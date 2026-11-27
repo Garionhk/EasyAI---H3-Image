@@ -1,0 +1,64 @@
+{
+  "version": 3,
+  "name": "MiniMax H3 Image - Edit",
+  "mode": "image",
+  "engine": "minimax-h3-image",
+  "bindings": {
+    "prompt": [
+      {
+        "node": "43",
+        "input": "value"
+      }
+    ],
+    "image_in": [
+      {
+        "node": "45",
+        "input": "image"
+      }
+    ],
+    "model": [
+      {
+        "node": "29",
+        "input": "unet_name"
+      }
+    ],
+    "megapixels": [
+      {
+        "node": "56",
+        "input": "resize_type.megapixels"
+      }
+    ],
+    "seed": [
+      {
+        "node": "38",
+        "input": "seed"
+      }
+    ],
+    "enhancer": [
+      {
+        "node": "44",
+        "input": "json_string"
+      }
+    ],
+    "output": [
+      {
+        "node": "9",
+        "input": "filename_prefix"
+      }
+    ]
+  },
+  "labels": {
+    "image_in": "Picture 1 (the one to edit)"
+  },
+  "optional_slots": [],
+  "length_unit": "frames",
+  "fps": 16,
+  "grow": [],
+  "expose": [
+    "prompt",
+    "image_in"
+  ],
+  "ambiguous": [],
+  "autodetected": false,
+  "notes": "Say what to change; refer to the picture as <picture 1>."
+}

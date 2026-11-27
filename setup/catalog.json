@@ -1,0 +1,57 @@
+{
+  "comment": "What EasyAI - H3 Image Setup can put into ComfyUI/models. 'name' is the path under 'dir', exactly as the workflows in workflows/image name it. Files already on disk are never fetched again.",
+  "groups": {
+    "core": {
+      "label": "MiniMax H3 Image (model, text encoder and VAE - needed by every workflow)",
+      "models": [
+        "h3_unet",
+        "h3_clip",
+        "h3_vae"
+      ]
+    },
+    "enhancer": {
+      "label": "Prompt helper (Qwen 3.5 9B, for the AI wording helper and Outpainting)",
+      "models": [
+        "h3_pe"
+      ]
+    },
+    "uncensored": {
+      "label": "Uncensored text encoder (Text to Image Uncensored and Layout Edit)",
+      "models": [
+        "h3_clip_uncensored"
+      ]
+    }
+  },
+  "models": {
+    "h3_unet": {
+      "dir": "diffusion_models",
+      "name": "minimax h3\\minimax_h3_image_pruned_int8_convrot.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main/diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors",
+      "bytes": 20979314802
+    },
+    "h3_clip": {
+      "dir": "text_encoders",
+      "name": "minimax h3\\qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+      "bytes": 27141342152
+    },
+    "h3_vae": {
+      "dir": "vae",
+      "name": "minimax h3\\minimax_h3_image_vae_fp16.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors",
+      "bytes": 1168505312
+    },
+    "h3_pe": {
+      "dir": "text_encoders",
+      "name": "minimax h3\\qwen3.5_9b_w4a8_gptq.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/Qwen3.5/resolve/main/text_encoders/qwen3.5_9b_w4a8_gptq.safetensors",
+      "bytes": 7343591088
+    },
+    "h3_clip_uncensored": {
+      "dir": "text_encoders",
+      "name": "minimax h3\\qwen3vl_32b_h3_ultra_uncensored_heretic_int8_convrot.safetensors",
+      "url": "https://huggingface.co/ethanfel/Qwen3-VL-32B-Ultra-Heretic-H3-ComfyUI-INT8-ConvRot/resolve/main/qwen3vl_32b_h3_ultra_uncensored_heretic_int8_convrot.safetensors",
+      "bytes": 26363476151
+    }
+  }
+}

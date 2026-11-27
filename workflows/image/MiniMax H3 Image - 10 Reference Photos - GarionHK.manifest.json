@@ -1,0 +1,152 @@
+{
+  "version": 3,
+  "name": "MiniMax H3 Image - 10 Reference Photos",
+  "mode": "image",
+  "engine": "minimax-h3-image",
+  "bindings": {
+    "prompt": [
+      {
+        "node": "10",
+        "input": "value"
+      }
+    ],
+    "image_in": [
+      {
+        "node": "41",
+        "input": "image"
+      }
+    ],
+    "image_in_2": [
+      {
+        "node": "42",
+        "input": "image"
+      }
+    ],
+    "image_in_3": [
+      {
+        "node": "43",
+        "input": "image"
+      }
+    ],
+    "image_in_4": [
+      {
+        "node": "44",
+        "input": "image"
+      }
+    ],
+    "image_in_5": [
+      {
+        "node": "45",
+        "input": "image"
+      }
+    ],
+    "image_in_6": [
+      {
+        "node": "46",
+        "input": "image"
+      }
+    ],
+    "image_in_7": [
+      {
+        "node": "47",
+        "input": "image"
+      }
+    ],
+    "image_in_8": [
+      {
+        "node": "48",
+        "input": "image"
+      }
+    ],
+    "image_in_9": [
+      {
+        "node": "49",
+        "input": "image"
+      }
+    ],
+    "image_in_10": [
+      {
+        "node": "50",
+        "input": "image"
+      }
+    ],
+    "model": [
+      {
+        "node": "1",
+        "input": "unet_name"
+      }
+    ],
+    "ratio": [
+      {
+        "node": "24",
+        "input": "aspect_ratio"
+      }
+    ],
+    "megapixels": [
+      {
+        "node": "24",
+        "input": "megapixels"
+      }
+    ],
+    "seed": [
+      {
+        "node": "35",
+        "input": "noise_seed"
+      }
+    ],
+    "enhancer": [
+      {
+        "node": "17",
+        "input": "json_string"
+      }
+    ],
+    "output": [
+      {
+        "node": "34",
+        "input": "filename_prefix"
+      }
+    ]
+  },
+  "labels": {
+    "image_in": "Picture 1 (the one to edit)",
+    "image_in_2": "Picture 2",
+    "image_in_3": "Picture 3",
+    "image_in_4": "Picture 4",
+    "image_in_5": "Picture 5",
+    "image_in_6": "Picture 6",
+    "image_in_7": "Picture 7",
+    "image_in_8": "Picture 8",
+    "image_in_9": "Picture 9",
+    "image_in_10": "Picture 10"
+  },
+  "optional_slots": [
+    "image_in_2",
+    "image_in_3",
+    "image_in_4",
+    "image_in_5",
+    "image_in_6",
+    "image_in_7",
+    "image_in_8",
+    "image_in_9",
+    "image_in_10"
+  ],
+  "length_unit": "frames",
+  "fps": 16,
+  "grow": [],
+  "expose": [
+    "prompt",
+    "image_in",
+    "image_in_2",
+    "image_in_3",
+    "image_in_4",
+    "image_in_5",
+    "image_in_6",
+    "image_in_7",
+    "image_in_8",
+    "image_in_9",
+    "image_in_10"
+  ],
+  "ambiguous": [],
+  "autodetected": false,
+  "notes": "Name the pictures in the prompt as <Picture 1>, <Picture 2>… 4 MP is a quick draft; 16 MP needs 16 GB of graphics memory. The model is made for 6 steps."
+}

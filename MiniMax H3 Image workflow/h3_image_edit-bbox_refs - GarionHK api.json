@@ -1,0 +1,765 @@
+{
+  "29": {
+    "inputs": {
+      "unet_name": "minimax h3\\minimax_h3_image_pruned_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Load Diffusion Model",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "30": {
+    "inputs": {
+      "clip_name": "minimax h3\\qwen3vl_32b_h3_ultra_uncensored_heretic_int8_convrot.safetensors",
+      "type": "minimax",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Load CLIP",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "31": {
+    "inputs": {
+      "vae_name": "minimax h3\\minimax_h3_image_vae_fp16.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "32": {
+    "inputs": {
+      "prompt": [
+        "114",
+        0
+      ],
+      "width": [
+        "97",
+        0
+      ],
+      "height": [
+        "99",
+        0
+      ],
+      "clip": [
+        "73",
+        0
+      ],
+      "vae": [
+        "75",
+        0
+      ],
+      "images.image_0": [
+        "92",
+        0
+      ],
+      "images.image_1": [
+        "148",
+        0
+      ],
+      "images.image_2": [
+        "147",
+        0
+      ],
+      "images.image_3": [
+        "146",
+        0
+      ]
+    },
+    "class_type": "MiniMaxH3ImageConditioning",
+    "_meta": {
+      "title": "MiniMax H3 Image Conditioning",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "33": {
+    "inputs": {
+      "conditioning": [
+        "81",
+        0
+      ]
+    },
+    "class_type": "ConditioningZeroOut",
+    "_meta": {
+      "title": "Conditioning Zero Out",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "35": {
+    "inputs": {
+      "clip_name": "minimax h3\\qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+      "type": "minimax",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Load CLIP",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "37": {
+    "inputs": {
+      "source": [
+        "168",
+        0
+      ]
+    },
+    "class_type": "PreviewAny",
+    "_meta": {
+      "title": "Preview as Text",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "38": {
+    "inputs": {
+      "seed": 42,
+      "steps": 8,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "beta",
+      "denoise": 1,
+      "model": [
+        "71",
+        0
+      ],
+      "positive": [
+        "82",
+        0
+      ],
+      "negative": [
+        "87",
+        0
+      ],
+      "latent_image": [
+        "85",
+        0
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "42": {
+    "inputs": {
+      "samples": [
+        "38",
+        0
+      ],
+      "vae": [
+        "76",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "48": {
+    "inputs": {
+      "resize_type": "scale to multiple",
+      "resize_type.multiple": 32,
+      "scale_method": "area",
+      "input": [
+        "56",
+        0
+      ]
+    },
+    "class_type": "ResizeImageMaskNode",
+    "_meta": {
+      "title": "Resize Image/Mask",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "56": {
+    "inputs": {
+      "resize_type": "scale total pixels",
+      "resize_type.megapixels": 2,
+      "scale_method": "area",
+      "input": [
+        "157",
+        0
+      ]
+    },
+    "class_type": "ResizeImageMaskNode",
+    "_meta": {
+      "title": "Resize Image/Mask",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "63": {
+    "inputs": {
+      "images": [
+        "42",
+        0
+      ]
+    },
+    "class_type": "PreviewImage",
+    "_meta": {
+      "title": "Preview Image",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "65": {
+    "inputs": {
+      "value": 3
+    },
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "Megapixels",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "70": {
+    "inputs": {
+      "UNKNOWN": "MODEL",
+      "MODEL": [
+        "29",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Set_MODEL",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "71": {
+    "inputs": {
+      "UNKNOWN": "MODEL"
+    },
+    "_meta": {
+      "title": "Get_MODEL",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "72": {
+    "inputs": {
+      "UNKNOWN": "CLIP",
+      "CLIP": [
+        "30",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Set_CLIP",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "73": {
+    "inputs": {
+      "UNKNOWN": "CLIP"
+    },
+    "_meta": {
+      "title": "Get_CLIP",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "74": {
+    "inputs": {
+      "UNKNOWN": "VAE",
+      "VAE": [
+        "31",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Set_VAE",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "75": {
+    "inputs": {
+      "UNKNOWN": "VAE"
+    },
+    "_meta": {
+      "title": "Get_VAE",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "76": {
+    "inputs": {
+      "UNKNOWN": "VAE"
+    },
+    "_meta": {
+      "title": "Get_VAE",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "80": {
+    "inputs": {
+      "UNKNOWN": "pos_cond",
+      "CONDITIONING": [
+        "32",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Set_pos_cond",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "81": {
+    "inputs": {
+      "UNKNOWN": "pos_cond"
+    },
+    "_meta": {
+      "title": "Get_pos_cond",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "82": {
+    "inputs": {
+      "UNKNOWN": "pos_cond"
+    },
+    "_meta": {
+      "title": "Get_pos_cond",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "84": {
+    "inputs": {
+      "UNKNOWN": "LATENT",
+      "LATENT": [
+        "32",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Set_LATENT",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "85": {
+    "inputs": {
+      "UNKNOWN": "LATENT"
+    },
+    "_meta": {
+      "title": "Get_LATENT",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "86": {
+    "inputs": {
+      "UNKNOWN": "neg_cond",
+      "CONDITIONING": [
+        "33",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Set_neg_cond",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "87": {
+    "inputs": {
+      "UNKNOWN": "neg_cond"
+    },
+    "_meta": {
+      "title": "Get_neg_cond",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "90": {
+    "inputs": {
+      "UNKNOWN": "img-ref1",
+      "IMAGE": [
+        "48",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Set_img-ref1",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "92": {
+    "inputs": {
+      "UNKNOWN": "img-ref1"
+    },
+    "_meta": {
+      "title": "Get_img-ref1",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "95": {
+    "inputs": {
+      "aspect_ratio": "16:9 (Widescreen)",
+      "megapixels": [
+        "65",
+        0
+      ],
+      "multiple": 32
+    },
+    "class_type": "ResolutionSelector",
+    "_meta": {
+      "title": "Resolution Selector",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "96": {
+    "inputs": {
+      "UNKNOWN": "width",
+      "INT": [
+        "95",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Set_width",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "97": {
+    "inputs": {
+      "UNKNOWN": "width"
+    },
+    "_meta": {
+      "title": "Get_width",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "98": {
+    "inputs": {
+      "UNKNOWN": "height",
+      "INT": [
+        "95",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "Set_height",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "99": {
+    "inputs": {
+      "UNKNOWN": "height"
+    },
+    "_meta": {
+      "title": "Get_height",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "100": {
+    "inputs": {
+      "image": "ComfyUI_temp_kjllr_00002_.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Load Image",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "101": {
+    "inputs": {
+      "resize_type": "scale to multiple",
+      "resize_type.multiple": 32,
+      "scale_method": "area",
+      "input": [
+        "102",
+        0
+      ]
+    },
+    "class_type": "ResizeImageMaskNode",
+    "_meta": {
+      "title": "Resize Image/Mask",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "102": {
+    "inputs": {
+      "resize_type": "scale total pixels",
+      "resize_type.megapixels": 2,
+      "scale_method": "area",
+      "input": [
+        "100",
+        0
+      ]
+    },
+    "class_type": "ResizeImageMaskNode",
+    "_meta": {
+      "title": "Resize Image/Mask",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "103": {
+    "inputs": {
+      "UNKNOWN": "img-ref2",
+      "IMAGE": [
+        "101",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Set_img-ref2",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "104": {
+    "inputs": {
+      "image": "ComfyUI_temp_gvuvr_00001_.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Load Image",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "105": {
+    "inputs": {
+      "resize_type": "scale to multiple",
+      "resize_type.multiple": 32,
+      "scale_method": "area",
+      "input": [
+        "106",
+        0
+      ]
+    },
+    "class_type": "ResizeImageMaskNode",
+    "_meta": {
+      "title": "Resize Image/Mask",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "106": {
+    "inputs": {
+      "resize_type": "scale total pixels",
+      "resize_type.megapixels": 2,
+      "scale_method": "area",
+      "input": [
+        "104",
+        0
+      ]
+    },
+    "class_type": "ResizeImageMaskNode",
+    "_meta": {
+      "title": "Resize Image/Mask",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "107": {
+    "inputs": {
+      "UNKNOWN": "img-ref3",
+      "IMAGE": [
+        "105",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Set_img-ref3",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "108": {
+    "inputs": {
+      "image": "ComfyUI_temp_fdpoj_00003_.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Load Image",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "109": {
+    "inputs": {
+      "resize_type": "scale to multiple",
+      "resize_type.multiple": 32,
+      "scale_method": "area",
+      "input": [
+        "110",
+        0
+      ]
+    },
+    "class_type": "ResizeImageMaskNode",
+    "_meta": {
+      "title": "Resize Image/Mask",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "110": {
+    "inputs": {
+      "resize_type": "scale total pixels",
+      "resize_type.megapixels": 2,
+      "scale_method": "area",
+      "input": [
+        "108",
+        0
+      ]
+    },
+    "class_type": "ResizeImageMaskNode",
+    "_meta": {
+      "title": "Resize Image/Mask",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "111": {
+    "inputs": {
+      "UNKNOWN": "img-ref4",
+      "IMAGE": [
+        "109",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Set_img-ref4",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "113": {
+    "inputs": {
+      "UNKNOWN": "Prompt",
+      "STRING": [
+        "37",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Set_Prompt",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "114": {
+    "inputs": {
+      "UNKNOWN": "Prompt"
+    },
+    "_meta": {
+      "title": "Get_Prompt",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "146": {
+    "inputs": {
+      "UNKNOWN": "img-ref4"
+    },
+    "_meta": {
+      "title": "Get_img-ref4",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "147": {
+    "inputs": {
+      "UNKNOWN": "img-ref3"
+    },
+    "_meta": {
+      "title": "Get_img-ref3",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "148": {
+    "inputs": {
+      "UNKNOWN": "img-ref2"
+    },
+    "_meta": {
+      "title": "Get_img-ref2",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "151": {
+    "inputs": {
+      "image": "",
+      "custom_width": 0,
+      "custom_height": 0
+    },
+    "class_type": "VHS_LoadImagePath",
+    "_meta": {
+      "title": "Load Image (Path) 🎥🅥🅗🅢",
+      "cnr_id": "comfyui-workflow-encrypt",
+      "aux_id": "kosinkadink/ComfyUI-VideoHelperSuite",
+      "ver": "4d907bee61e92c2e65af3bd6383a4e4d356126d1"
+    }
+  },
+  "157": {
+    "inputs": {
+      "images": [
+        "158",
+        0
+      ]
+    },
+    "class_type": "PreviewImage",
+    "_meta": {
+      "title": "Preview Image",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "158": {
+    "inputs": {
+      "width": 1376,
+      "height": 768,
+      "editor_state": "[{\"x\":0.15006190871063185,\"y\":0.21903683878201172,\"w\":0.20919646714245282,\"h\":0.5399324685829767,\"label\":1,\"color\":\"#e53935\",\"desc\":\"picture 2 a young Asian man lay down on the sofa, relex and chill.\",\"fill\":false},{\"x\":0.6044831234478488,\"y\":0.02056363886811119,\"w\":0.1557351477616038,\"h\":0.561273672874794,\"label\":2,\"color\":\"#43a047\",\"desc\":\"picture 3 , the young Asian woman with blue hair, she is looking out the Window , watching the sunset.\",\"fill\":false}]",
+      "background": [
+        "160",
+        0
+      ]
+    },
+    "class_type": "H3BBoxCanvas",
+    "_meta": {
+      "title": "H3 BBox Canvas (Nodes 1.0)",
+      "cnr_id": "comfyui-workflow-encrypt",
+      "ver": "5ec45fdac73d8bd6d732af76bbe81c94413b3e36"
+    }
+  },
+  "160": {
+    "inputs": {
+      "UNKNOWN": "img-ref4"
+    },
+    "_meta": {
+      "title": "Get_img-ref4",
+      "aux_id": "kijai/ComfyUI-KJNodes"
+    }
+  },
+  "168": {
+    "inputs": {
+      "boxes": [
+        "158",
+        1
+      ],
+      "extra_brief": "",
+      "max_length": 1024,
+      "env_picture": 1,
+      "coord_mode": "relational",
+      "clip": [
+        "35",
+        0
+      ]
+    },
+    "class_type": "H3LayoutPrompt",
+    "_meta": {
+      "title": "H3 Layout Prompt Builder",
+      "cnr_id": "comfyui-workflow-encrypt",
+      "ver": "5ec45fdac73d8bd6d732af76bbe81c94413b3e36"
+    }
+  }
+}
