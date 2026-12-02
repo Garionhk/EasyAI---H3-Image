@@ -114,10 +114,6 @@ class ReadTab(QWidget):
         self.use_image_btn.setObjectName("Primary")
         self.use_image_btn.clicked.connect(lambda: self._send("image"))
         buttons.addWidget(self.use_image_btn)
-
-        self.use_video_btn = QPushButton(t("Use this in Video"))
-        self.use_video_btn.clicked.connect(lambda: self._send("video"))
-        buttons.addWidget(self.use_video_btn)
         column.addLayout(buttons)
 
         self._set_have_prompt(False)
@@ -125,7 +121,7 @@ class ReadTab(QWidget):
 
     # --------------------------------------------------------------- state
     def _set_have_prompt(self, have: bool) -> None:
-        for button in (self.copy_btn, self.use_image_btn, self.use_video_btn):
+        for button in (self.copy_btn, self.use_image_btn):
             button.setEnabled(have)
 
     def showEvent(self, event) -> None:
@@ -275,7 +271,6 @@ class ReadTab(QWidget):
             t("Nothing read yet — choose a file on the left."))
         self.copy_btn.setText(t("Copy"))
         self.use_image_btn.setText(t("Use this in Image"))
-        self.use_video_btn.setText(t("Use this in Video"))
         if not self._prompt:
             self.preview.clear_preview(
                 t("Choose a picture or video to see the prompt that made it"))

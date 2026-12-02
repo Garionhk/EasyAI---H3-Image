@@ -105,6 +105,18 @@
         "node": "34",
         "input": "filename_prefix"
       }
+    ],
+    "width": [
+      {
+        "node": "30",
+        "input": "width"
+      }
+    ],
+    "height": [
+      {
+        "node": "30",
+        "input": "height"
+      }
     ]
   },
   "labels": {
@@ -148,5 +160,17 @@
   ],
   "ambiguous": [],
   "autodetected": false,
-  "notes": "Name the pictures in the prompt as <Picture 1>, <Picture 2>… 4 MP is a quick draft; 16 MP needs 16 GB of graphics memory. The model is made for 6 steps."
+  "notes": "Name the pictures in the prompt as <Picture 1>, <Picture 2>… 4 MP is a quick draft; 16 MP needs 16 GB of graphics memory. The model is made for 6 steps.",
+  "reveal": [
+    "image_in",
+    "image_in_2",
+    "image_in_3",
+    "image_in_4",
+    "image_in_5",
+    "image_in_6",
+    "image_in_7",
+    "image_in_8",
+    "image_in_9",
+    "image_in_10"
+  ]
 }

@@ -254,9 +254,7 @@ def test_every_tab_can_retranslate(qt_app):
     window = MainWindow(Config())
     for tab in window.tab_by_mode.values():
         tab.retranslate()
-    helper = window.tab_by_mode["prompt-enhancer"]
-    assert helper.create_btn.text() == "幫我改寫提示詞"
-    assert helper.heading.text() == "改寫後的提示詞"
+    assert list(window.tab_by_mode) == ["image"]
     window.close()
 
 

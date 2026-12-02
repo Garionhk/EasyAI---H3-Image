@@ -531,7 +531,7 @@ class MainWindow(QMainWindow):
             self.engine_worker.cancel()
             self.engine_worker.wait(3000)
         if self.cfg.get("stop_engine_on_exit"):
-            self.launcher.stop()
+            self.launcher.stop_on_exit()
 
         self.cfg.set("window_geometry", bytes(self.saveGeometry()).hex())
         self.cfg.save()

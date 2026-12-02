@@ -49,10 +49,10 @@
   "fps": 16,
   "grow": [],
   "expose": [
-    "prompt",
     "image_in"
   ],
   "ambiguous": [],
   "autodetected": false,
-  "notes": "Enlarges and restores a photo to the chosen size. Very large sizes need a lot of graphics memory."
+  "notes": "Enlarges and restores a photo to the chosen size. Very large sizes need a lot of graphics memory.",
+  "fixed_prompt": true
 }

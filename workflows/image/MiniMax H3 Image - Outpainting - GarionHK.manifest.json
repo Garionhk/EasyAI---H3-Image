@@ -40,10 +40,28 @@
         "input": "seed"
       }
     ],
+    "position": [
+      {
+        "node": "136:129",
+        "input": "crop_position"
+      }
+    ],
     "output": [
       {
         "node": "9",
         "input": "filename_prefix"
+      }
+    ],
+    "width": [
+      {
+        "node": "136:129",
+        "input": "width"
+      }
+    ],
+    "height": [
+      {
+        "node": "136:129",
+        "input": "height"
       }
     ]
   },
@@ -55,10 +73,12 @@
   "fps": 16,
   "grow": [],
   "expose": [
-    "prompt",
-    "image_in"
+    "image_in",
+    "position"
   ],
   "ambiguous": [],
   "autodetected": false,
-  "notes": "Choose the new shape; the picture is padded to it and the border is filled in. The prompt helper always runs here."
+  "notes": "Choose the new shape and where the photo sits in it; the rest is filled in. The prompt helper always runs here.",
+  "fixed_prompt": true,
+  "free_ratio": true
 }

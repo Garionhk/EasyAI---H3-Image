@@ -39,7 +39,7 @@
     "class_type": "ResolutionSelector",
     "inputs": {
       "aspect_ratio": "16:9 (Widescreen)",
-      "megapixels": 3,
+      "megapixels": 16,
       "multiple": 32
     },
     "_meta": {
@@ -53,14 +53,8 @@
         "37",
         0
       ],
-      "width": [
-        "95",
-        0
-      ],
-      "height": [
-        "95",
-        1
-      ],
+      "width": 5472,
+      "height": 3072,
       "clip": [
         "30",
         0
@@ -70,7 +64,7 @@
         0
       ],
       "images.image_1": [
-        "100b",
+        "130b",
         0
       ],
       "images.image_2": [
@@ -80,33 +74,29 @@
       "images.image_3": [
         "120b",
         0
-      ],
-      "images.image_4": [
-        "130b",
-        0
       ]
     },
     "_meta": {
       "title": "MiniMax H3 Image Conditioning"
     }
   },
-  "100": {
+  "130": {
     "class_type": "LoadImage",
     "inputs": {
       "image": ""
     },
     "_meta": {
-      "title": "Picture 1 - layout drawn by EasyAI"
+      "title": "Picture 1 - the scene"
     }
   },
-  "100a": {
+  "130a": {
     "class_type": "ResizeImageMaskNode",
     "inputs": {
       "resize_type": "scale total pixels",
       "resize_type.megapixels": 2,
       "scale_method": "area",
       "input": [
-        "100",
+        "130",
         0
       ]
     },
@@ -114,14 +104,14 @@
       "title": "Resize Image/Mask"
     }
   },
-  "100b": {
+  "130b": {
     "class_type": "ResizeImageMaskNode",
     "inputs": {
       "resize_type": "scale to multiple",
       "resize_type.multiple": 32,
       "scale_method": "area",
       "input": [
-        "100a",
+        "130a",
         0
       ]
     },
@@ -207,45 +197,6 @@
       "title": "Resize Image/Mask"
     }
   },
-  "130": {
-    "class_type": "LoadImage",
-    "inputs": {
-      "image": ""
-    },
-    "_meta": {
-      "title": "Scene (boxes are drawn on it)"
-    }
-  },
-  "130a": {
-    "class_type": "ResizeImageMaskNode",
-    "inputs": {
-      "resize_type": "scale total pixels",
-      "resize_type.megapixels": 2,
-      "scale_method": "area",
-      "input": [
-        "130",
-        0
-      ]
-    },
-    "_meta": {
-      "title": "Resize Image/Mask"
-    }
-  },
-  "130b": {
-    "class_type": "ResizeImageMaskNode",
-    "inputs": {
-      "resize_type": "scale to multiple",
-      "resize_type.multiple": 32,
-      "scale_method": "area",
-      "input": [
-        "130a",
-        0
-      ]
-    },
-    "_meta": {
-      "title": "Resize Image/Mask"
-    }
-  },
   "45": {
     "class_type": "PrimitiveStringMultiline",
     "inputs": {
@@ -306,7 +257,7 @@
         0
       ],
       "images.image1": [
-        "100b",
+        "130b",
         0
       ],
       "system_prompt": [

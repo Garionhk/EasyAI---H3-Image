@@ -34,12 +34,6 @@
         "input": "seed"
       }
     ],
-    "enhancer": [
-      {
-        "node": "44",
-        "input": "json_string"
-      }
-    ],
     "output": [
       {
         "node": "9",
@@ -55,10 +49,10 @@
   "fps": 16,
   "grow": [],
   "expose": [
-    "prompt",
     "image_in"
   ],
   "ambiguous": [],
   "autodetected": false,
-  "notes": "Restores old or damaged photos."
+  "notes": "Restores old or damaged photos.",
+  "fixed_prompt": true
 }

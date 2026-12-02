@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import math
 import os
 import subprocess
 import sys
@@ -26,9 +27,21 @@ from PySide6.QtWidgets import (
 
 from app.i18n import t
 from app.ratios import (
-    MEGAPIXEL_MAX, MEGAPIXEL_MIN, MEGAPIXEL_STEP, RATIO_ORDER,
-    clamp_megapixels, resolve, snap_to_output_grid, solve_for,
+    FREE_RATIO_LIMIT, MEGAPIXEL_MAX, MEGAPIXEL_MIN, MEGAPIXEL_STEP, RATIO_ORDER,
+    clamp_megapixels, free_ratio_text, parse_ratio, resolve, snap_to_output_grid,
+    solve_for,
 )
+
+
+def _ratio_to_slider(ratio: str) -> int:
+    """Slider steps (-100 tall .. 100 wide) for a shape."""
+    rw, rh = parse_ratio(ratio)
+    step = 100 * math.log(rw / rh) / math.log(FREE_RATIO_LIMIT)
+    return int(round(max(-100.0, min(100.0, step))))
+
+
+def _slider_to_ratio(step: int) -> float:
+    return FREE_RATIO_LIMIT ** (step / 100)
 from app.ui import theme
 from app.workflows.loader import Workflow
 
@@ -179,6 +192,8 @@ class RatioPicker(QWidget):
         self._megapixels: float | None = None
         self._ratio: str | None = None
         self._chips: dict[str, QPushButton] = {}
+        #: Any width-to-height can be set with the slider, not only the chips.
+        self._free = False
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -191,6 +206,27 @@ class RatioPicker(QWidget):
         self._chip_holder = QWidget()
         self._chip_flow = FlowLayout(self._chip_holder, spacing=6)
         layout.addWidget(self._chip_holder)
+
+        # Tall <-> Wide slider, for workflows that take any shape. The chips
+        # stay as quick picks and the slider follows them.
+        self._free_row = QWidget()
+        free = QHBoxLayout(self._free_row)
+        free.setContentsMargins(0, 0, 0, 0)
+        free.setSpacing(8)
+        self.tall_label = QLabel(t("Tall"))
+        self.wide_label = QLabel(t("Wide"))
+        self.free_slider = QSlider(Qt.Horizontal)
+        self.free_slider.setRange(-100, 100)
+        self.free_slider.setCursor(Qt.PointingHandCursor)
+        self.free_slider.setToolTip(t(
+            "Drag to make the picture any shape, from tall to wide. "
+            "The size underneath changes with it."))
+        self.free_slider.valueChanged.connect(self._on_slider)
+        free.addWidget(self.tall_label)
+        free.addWidget(self.free_slider, 1)
+        free.addWidget(self.wide_label)
+        self._free_row.setVisible(False)
+        layout.addWidget(self._free_row)
 
         self.detail = QLabel("")
         self.detail.setObjectName("Mono")
@@ -260,17 +296,56 @@ class RatioPicker(QWidget):
             w, h = self._size_for(ratio)
             chip.setToolTip(t("{w} × {h} pixels", w=w, h=h))
 
-        wanted = self._ratio if self._ratio in offered else (offered[0] if offered else None)
+        keep = self._ratio in offered or (self._free and self._ratio)
+        wanted = self._ratio if keep else (offered[0] if offered else None)
         if wanted:
             self.set_ratio(wanted)
 
+    def set_free(self, enabled: bool) -> None:
+        """Offer the Tall <-> Wide slider for any shape, or only the chips."""
+        self._free = bool(enabled)
+        self._free_row.setVisible(self._free)
+        if not self._free and self._ratio not in self._chips and self._chips:
+            self.set_ratio(next(iter(self._chips)))
+
     def set_ratio(self, ratio: str) -> None:
-        if ratio not in self._chips:
+        if ratio in self._chips:
+            self._ratio = ratio
+        elif self._free and ratio:
+            self._ratio = free_ratio_text(_slider_to_ratio(_ratio_to_slider(ratio)))
+        else:
             return
-        self._ratio = ratio
+        self._check_chip(self._ratio)
+        self._sync_slider()
+        self._update_detail()
+
+    def _check_chip(self, ratio: str | None) -> None:
+        # Exclusive groups refuse to leave every chip unchecked, which a free
+        # shape needs.
+        self._group.setExclusive(False)
         for key, chip in self._chips.items():
             chip.setChecked(key == ratio)
+        self._group.setExclusive(True)
+
+    def _sync_slider(self) -> None:
+        if self._ratio:
+            self.free_slider.blockSignals(True)
+            self.free_slider.setValue(_ratio_to_slider(self._ratio))
+            self.free_slider.blockSignals(False)
+
+    def _on_slider(self, step: int) -> None:
+        value = _slider_to_ratio(step)
+        # Landing on a listed shape picks that chip, so 16:9 stays "16:9".
+        ratio = free_ratio_text(value)
+        for key in self._chips:
+            rw, rh = parse_ratio(key)
+            if abs(math.log(value / (rw / rh))) < 0.006:
+                ratio = key
+                break
+        self._ratio = ratio
+        self._check_chip(ratio)
         self._update_detail()
+        self.changed.emit(ratio)
 
     def current_ratio(self) -> str | None:
         return self._ratio
@@ -281,6 +356,7 @@ class RatioPicker(QWidget):
     def set_enabled_with_reason(self, enabled: bool, reason: str = "") -> None:
         """Grey out when the workflow decides its own size."""
         self._chip_holder.setEnabled(enabled)
+        self._free_row.setEnabled(enabled)
         self.setEnabled(enabled)
         self._chip_holder.setToolTip(reason)
         if enabled:
@@ -293,6 +369,7 @@ class RatioPicker(QWidget):
             if candidate is chip:
                 self._ratio = ratio
                 break
+        self._sync_slider()
         self._update_detail()
         self.changed.emit(self._ratio or "")
 
@@ -300,10 +377,18 @@ class RatioPicker(QWidget):
         if not self._chip_holder.isEnabled():
             return
         w, h = self.current_size()
-        self.detail.setText(t("{w} × {h} px", w=w, h=h))
+        text = t("{w} × {h} px", w=w, h=h)
+        if self._ratio and self._ratio not in self._chips:
+            text += f"   ({self._ratio})"
+        self.detail.setText(text)
 
     def retranslate(self) -> None:
         self.heading.setText(t("SHAPE"))
+        self.tall_label.setText(t("Tall"))
+        self.wide_label.setText(t("Wide"))
+        self.free_slider.setToolTip(t(
+            "Drag to make the picture any shape, from tall to wide. "
+            "The size underneath changes with it."))
         for ratio, chip in self._chips.items():
             w, h = self._size_for(ratio)
             chip.setToolTip(t("{w} × {h} pixels", w=w, h=h))
@@ -452,9 +537,9 @@ class MegapixelPicker(QWidget):
         self.slider.setCursor(Qt.PointingHandCursor)
         self.slider.setToolTip(
             "How many pixels the picture has in total.\n\n"
-            "1.0 is what these models are trained for and is the safe choice. "
-            "Lower is quicker; higher gives more detail but takes longer and "
-            "uses more graphics memory.")
+            "MiniMax H3 Image works from 4 to 50 megapixels. Lower is "
+            "quicker; higher gives more detail but takes longer and uses "
+            "more graphics memory.")
         self.slider.valueChanged.connect(self._on_change)
         layout.addWidget(self.slider)
 
@@ -472,7 +557,8 @@ class MegapixelPicker(QWidget):
         layout.addWidget(self.detail)
 
     def configure(self, cfg, mode_key: str = "image",
-                  current: float | None = None) -> None:
+                  current: float | None = None,
+                  limits: tuple[float, float] | None = None) -> None:
         """Set up for one workflow.
 
         ``current`` is the value the workflow itself carries. It wins over the
@@ -494,8 +580,13 @@ class MegapixelPicker(QWidget):
         # its own floor. Several of these video workflows sit at 0.4, and
         # rounding them up to the nearest allowed value would quietly change
         # the result the author tuned.
-        low = min(MEGAPIXEL_MIN, value) if current is not None else MEGAPIXEL_MIN
-        high = max(MEGAPIXEL_MAX, value)
+        floor, ceiling = limits or (MEGAPIXEL_MIN, MEGAPIXEL_MAX)
+        # A model with a range of its own (H3 Image: 4-50) is held to it; only
+        # the general range bends for a workflow built outside it.
+        strict = limits is not None
+        self._floor = floor
+        low = floor if strict or current is None else min(floor, value)
+        high = ceiling if strict else max(ceiling, value)
         value = min(high, max(low, value))
 
         # The slider counts in hundredths of a megapixel; the step is a tenth.
@@ -548,7 +639,8 @@ class MegapixelPicker(QWidget):
             self.detail.setStyleSheet(f"color:{theme.WARN};font-size:12px;")
         else:
             self.detail.setText(
-                t("1.0 is the normal size") if abs(value - 1.0) < 0.05
+                t("4 MP is the smallest and quickest")
+                if getattr(self, "_floor", 0) >= 4 and value < self._floor + 0.05
                 else (t("smaller and quicker") if value < 1.0
                       else t("larger, more detail")))
             self.detail.setStyleSheet("")
@@ -643,6 +735,11 @@ class DropZone(QFrame):
         self.caption = QLabel(t("Click to choose, or drag one here"))
         self.caption.setObjectName("Hint")
         self.caption.setWordWrap(not compact)
+        # The words give way, never the Remove button: a long file name in a
+        # narrow column used to push the button out of sight.
+        for text in (self.title, self.caption):
+            text.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+            text.setMinimumWidth(0)
         text_col.addWidget(self.title)
         text_col.addWidget(self.caption)
         layout.addLayout(text_col, 1)

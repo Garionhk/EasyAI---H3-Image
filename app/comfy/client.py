@@ -237,6 +237,17 @@ class ComfyClient:
         prompt_id = payload.get("prompt_id")
         if not prompt_id:
             raise _friendly_prompt_error(payload)
+        if payload.get("node_errors"):
+            # ComfyUI queues whatever part of the graph passed and drops the
+            # rest - usually the Save node - so the run would "finish" with
+            # nothing to show and the real reason lost. Take the leftover
+            # job back out and say why.
+            try:
+                self.session.post(f"{self.base_url}/queue",
+                                  json={"delete": [prompt_id]}, timeout=10)
+            except requests.RequestException:
+                pass
+            raise _friendly_prompt_error(payload)
         return prompt_id, client_id
 
     def interrupt(self) -> None:

@@ -16,7 +16,7 @@ from pathlib import Path, PurePosixPath
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
-    QCheckBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QMessageBox,
+    QCheckBox, QComboBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QMessageBox,
     QProgressBar, QPushButton, QScrollArea, QSpinBox, QSplitter, QTextEdit,
     QVBoxLayout, QWidget,
 )
@@ -27,7 +27,7 @@ from app.i18n import plural, t
 from app.jobs import JobResult, JobWorker
 from app.modes import Mode
 from app import boxes as layout_boxes
-from app.ratios import RATIOS, read_node_profile, solve_for
+from app.ratios import RATIOS, megapixel_limits, read_node_profile, solve_for
 from app.ui import theme
 from app.ui.widgets import (
     ColumnScroll, DropZone, DurationPicker, LoraPicker, MegapixelPicker, ModelPicker,
@@ -36,7 +36,15 @@ from app.ui.widgets import (
 )
 from app.workflows.loader import Workflow, scan
 from app.workflows.manifest import slot_kind
-from app.workflows.patch import MAX_SEED, GenerationRequest, missing_inputs
+from app.workflows.patch import (
+    MAX_SEED, POSITIONS, GenerationRequest, missing_inputs,
+)
+
+#: How the picture positions read in the UI.
+POSITION_NAMES = {
+    "center": "Centre", "top": "Top", "bottom": "Bottom",
+    "left": "Left", "right": "Right",
+}
 
 _IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 _AUDIO_EXT = {".flac", ".mp3", ".wav", ".ogg", ".m4a"}
@@ -276,6 +284,24 @@ class GenerateTab(QWidget):
         options.addWidget(self.batch_wrap, 1)
         options.addStretch(0)
         layout.addLayout(options)
+
+        # Outpainting: where the photo sits in the new, larger frame.
+        self.position_wrap = QWidget()
+        position_col = QVBoxLayout(self.position_wrap)
+        position_col.setContentsMargins(0, 0, 0, 0)
+        position_col.setSpacing(6)
+        self.position_label = QLabel(t("Where the photo sits"))
+        self.position_label.setObjectName("Heading")
+        position_col.addWidget(self.position_label)
+        self.position_combo = QComboBox()
+        for key in POSITIONS:
+            self.position_combo.addItem(t(POSITION_NAMES[key]), key)
+        self.position_combo.setToolTip(t(
+            "The photo is placed here in the new shape, and the empty part "
+            "around it is filled in."))
+        position_col.addWidget(self.position_combo)
+        self.position_wrap.setVisible(False)
+        layout.addWidget(self.position_wrap)
 
         # LTX 2.5 and friends run the prompt through a language model first. It
         # writes much better prompts, but loads a large model and takes time, so
@@ -583,12 +609,12 @@ class GenerateTab(QWidget):
                 return key
         return ""
 
-    # -- MiniMax H3 Image: EasyAI draws the layout ---------------------------
-    def _is_drawn_layout(self, manifest, workflow) -> bool:
-        from app.workflows.patch import is_drawn_layout
+    # -- MiniMax H3 Image: EasyAI tells the model the layout in words --------
+    def _is_written_layout(self, manifest, workflow) -> bool:
+        from app.workflows.patch import is_written_layout
 
         return bool(manifest and workflow and manifest.has("layout")
-                    and is_drawn_layout(workflow.graph, manifest))
+                    and is_written_layout(workflow.graph, manifest))
 
     # -- MOSS-Image: the layout is the prompt --------------------------------
     def _is_moss_layout(self, manifest, workflow) -> bool:
@@ -682,7 +708,7 @@ class GenerateTab(QWidget):
 
         background = None
         slot = self._boxes_background_slot(manifest, workflow)
-        drawn_layout = self._is_drawn_layout(manifest, workflow)
+        drawn_layout = self._is_written_layout(manifest, workflow)
         if drawn_layout:
             # H3 Image: the boxes go on the scene picture when there is one,
             # otherwise on a blank canvas in the chosen shape.
@@ -720,7 +746,9 @@ class GenerateTab(QWidget):
                         have=f"{written_for[0]} × {written_for[1]}")
         else:
             ratio = self.ratio_picker.current_ratio() if self.ratio_picker.isEnabled() else "1:1"
-            aspect = RATIOS.get(ratio, (1, 1))
+            from app.ratios import parse_ratio
+
+            aspect = parse_ratio(ratio)
         layout_class = self._layout_class(manifest, workflow)
         editor = BoxEditor(
             self._current_boxes(manifest, workflow),
@@ -768,9 +796,14 @@ class GenerateTab(QWidget):
                 self.workflow_list.setCurrentRow(index)
                 chosen = name
                 break
+        if getattr(self, "_prompt_fixed", False):
+            # The workflow keeps its own instruction; the words are kept for
+            # when a workflow that takes a prompt is picked.
+            self._typed_prompt = found.prompt
+            return chosen
         self.prompt_box.setPlainText(found.prompt)
         workflow = self.workflow_list.current_workflow()
-        if workflow and self._is_drawn_layout(self._manifest, workflow):
+        if workflow and self._is_written_layout(self._manifest, workflow):
             words, drawn = layout_boxes.split_h3_prompt(found.prompt)
             if drawn:
                 self.prompt_box.setPlainText(words)
@@ -811,6 +844,12 @@ class GenerateTab(QWidget):
         if manifest and not manifest.has("prompt"):
             self.prompt_box.setPlaceholderText(
                 "This workflow does not take a prompt — just press Create.")
+        self._show_fixed_prompt(manifest, wf)
+        self.position_wrap.setVisible(bool(manifest and manifest.has("position")))
+        if manifest and manifest.has("position"):
+            own = self._own_value(wf, manifest.get("position"))
+            index = self.position_combo.findData(own if own in POSITIONS else "center")
+            self.position_combo.setCurrentIndex(max(index, 0))
 
         self._show_negative(manifest, wf)
         self._rebuild_drop_zones(manifest, wf)
@@ -830,6 +869,8 @@ class GenerateTab(QWidget):
             self._ratio_options = self._ratio_options_for(manifest)
             self.ratio_picker.set_allowed(_ratio_heads(self._ratio_options))
             self.ratio_picker.set_node_profile(self._ratio_profile_for(manifest, wf))
+            self.ratio_picker.set_free(bool(manifest and manifest.free_ratio
+                                            and manifest.can_set_size))
             self.ratio_picker.set_enabled_with_reason(
                 can_set,
                 "" if can_set else
@@ -844,7 +885,8 @@ class GenerateTab(QWidget):
         self.megapixels.setVisible(show_mp)
         if show_mp:
             self.megapixels.configure(self.cfg, self.mode.key,
-                                      current=self._workflow_megapixels(manifest, wf))
+                                      current=self._workflow_megapixels(manifest, wf),
+                                      limits=megapixel_limits(manifest.engine))
             self.ratio_picker.set_megapixels(self.megapixels.megapixels())
         else:
             self.ratio_picker.set_megapixels(None)
@@ -955,6 +997,10 @@ class GenerateTab(QWidget):
         # filled makes a gap impossible.
         self._reveal_groups = (manifest.grown_slot_groups(wf.graph)
                                if manifest and wf is not None else [])
+        # And slots the manifest itself asks to be offered in order.
+        ordered = [k for k in (manifest.reveal or []) if k in slots]
+        if len(ordered) > 1:
+            self._reveal_groups.append(ordered)
 
         for key in slots:
             kind = slot_kind(key)
@@ -1002,16 +1048,15 @@ class GenerateTab(QWidget):
         shown = [z for z in self.drop_zones.values() if not z.isHidden()]
         if not shown:
             return
-        # The scroll area is widgetResizable, which squashes the inner widget to
-        # the viewport and lets the boxes draw outside it. Sizing the holder to
-        # its real content is what makes the scrollbar appear instead.
+        # Every picture box at its full height, the list as tall as it needs:
+        # the whole middle column scrolls, so nothing is squeezed into a small
+        # window of its own where the lower boxes and their Remove buttons
+        # could not be reached.
         one = 78 if len(self.drop_zones) > 3 else 102
         spacing = self.drop_layout.spacing()
-        self.drop_holder.setFixedHeight(len(shown) * one + max(0, len(shown) - 1) * spacing)
-        # Show three at a time, so the prompt box and Create stay on screen
-        # even when a workflow wants ten reference pictures.
-        self.drop_scroll.setFixedHeight(min(len(shown), 3) * one
-                                        + min(len(shown), 3) * spacing)
+        height = len(shown) * one + max(0, len(shown) - 1) * spacing
+        self.drop_holder.setFixedHeight(height)
+        self.drop_scroll.setFixedHeight(height)
         self.middle_scroll.updateGeometry()
 
     def _preview_message(self, text: str) -> None:
@@ -1107,6 +1152,38 @@ class GenerateTab(QWidget):
 
         self._start_worker(wf, request)
 
+    # ------------------------------------------------------- fixed prompts
+    @staticmethod
+    def _own_value(wf: Workflow, binding):
+        """What the workflow file itself has in a bound input."""
+        if not (wf and binding):
+            return None
+        node = (wf.graph or {}).get(binding.node) or {}
+        return (node.get("inputs") or {}).get(binding.input)
+
+    def _show_fixed_prompt(self, manifest, wf: Workflow) -> None:
+        """Show a one-job workflow's own prompt, read-only.
+
+        What the user typed for other workflows is put aside and comes back
+        when they pick one that takes a prompt again.
+        """
+        fixed = bool(manifest and manifest.fixed_prompt and manifest.has("prompt"))
+        was_fixed = getattr(self, "_prompt_fixed", False)
+        if fixed:
+            if not was_fixed:
+                self._typed_prompt = self.prompt_box.toPlainText()
+            own = self._own_value(wf, manifest.get("prompt"))
+            self.prompt_box.setPlainText(own if isinstance(own, str) else "")
+            self.prompt_box.setReadOnly(True)
+            self.prompt_box.setToolTip(t(
+                "This workflow always uses its own instruction, so there is "
+                "nothing to type — just add the picture and press Create."))
+        elif was_fixed:
+            self.prompt_box.setReadOnly(False)
+            self.prompt_box.setToolTip("")
+            self.prompt_box.setPlainText(getattr(self, "_typed_prompt", ""))
+        self._prompt_fixed = fixed
+
     def _collect_request(self, wf: Workflow) -> GenerationRequest:
         manifest = wf.manifest
         moss = bool(manifest.has("boxes") and self._is_moss_layout(manifest, wf))
@@ -1155,6 +1232,8 @@ class GenerateTab(QWidget):
             self.cfg.set("video_length_default", self.duration.seconds())
         if self.batch_wrap.isVisible():
             request.batch = self.batch_spin.value()
+        if manifest.has("position") and not self.position_wrap.isHidden():
+            request.position = self.position_combo.currentData()
         if manifest.has("enhancer"):
             request.enhance = self.enhance_check.isChecked()
             self.cfg.set("use_prompt_enhancer", request.enhance)

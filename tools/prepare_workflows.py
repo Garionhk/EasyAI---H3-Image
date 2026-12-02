@@ -19,6 +19,8 @@ What the tidying does, and why:
   EasyAI's "AI wording helper" box sets.
 * The author's own picture filenames are cleared.
 * The bbox workflow is rebuilt from core nodes - see build_layout().
+* ComfyUI's size nodes stop at 16 megapixels, and H3 Image goes to 50 - see
+  lift_size_limits().
 
 Run it again after re-exporting a workflow; the output is deterministic.
 """
@@ -54,7 +56,10 @@ def b(node: str, field: str) -> dict:
 
 def manifest(name: str, bindings: dict, labels: dict | None = None,
              optional: list[str] | None = None, notes: str = "",
-             expose: list[str] | None = None) -> dict:
+             expose: list[str] | None = None,
+             fixed_prompt: bool = False,
+             reveal: list[str] | None = None,
+             free_ratio: bool = False) -> dict:
     return {
         "version": 3,
         "name": name,
@@ -70,6 +75,13 @@ def manifest(name: str, bindings: dict, labels: dict | None = None,
         "ambiguous": [],
         "autodetected": False,
         "notes": notes,
+        # The workflow's own prompt is shown, read-only: these workflows do
+        # one job, and their text is what makes them do it.
+        **({"fixed_prompt": True} if fixed_prompt else {}),
+        # Picture slots shown one at a time, the next once this one is filled.
+        **({"reveal": reveal} if reveal else {}),
+        # The shape is set with a slider, to any width-to-height.
+        **({"free_ratio": True} if free_ratio else {}),
     }
 
 
@@ -111,11 +123,17 @@ def build_t2i(source: str, name: str, notes: str) -> tuple[dict, dict]:
     return g, m
 
 
-def build_edit(source: str, name: str, notes: str) -> tuple[dict, dict]:
+#: The prompt-helper chain of the edit graphs: TextGenerateV2, its model, its
+#: instructions, the JSON reader and the on/off switch.
+EDIT_PE_NODES = ("34", "35", "36", "39", "40", "41", "44", "61")
+
+
+def build_edit(source: str, name: str, notes: str, pe: bool = True,
+               fixed_prompt: bool = False) -> tuple[dict, dict]:
     g = load(source)
     clear_pictures(g)
     g["9"]["inputs"]["filename_prefix"] = "minimax_h3_image_edit"
-    m = manifest(name, {
+    bindings = {
         "prompt": [b("43", "value")],
         "image_in": [b("45", "image")],
         "model": [b("29", "unet_name")],
@@ -123,7 +141,18 @@ def build_edit(source: str, name: str, notes: str) -> tuple[dict, dict]:
         "seed": [b("38", "seed")],
         "enhancer": [b("44", "json_string")],
         "output": [b("9", "filename_prefix")],
-    }, labels={"image_in": "Picture 1 (the one to edit)"}, notes=notes)
+    }
+    if not pe:
+        # The prompt goes to the model as written: the helper's rewrite would
+        # only blur a fixed restoration instruction, and it costs a 7 GB model.
+        for nid in EDIT_PE_NODES:
+            g.pop(nid)
+        g["37"]["inputs"]["source"] = ["43", 0]
+        del bindings["enhancer"]
+    m = manifest(name, bindings,
+                 labels={"image_in": "Picture 1 (the one to edit)"}, notes=notes,
+                 expose=["image_in"] if fixed_prompt else None,
+                 fixed_prompt=fixed_prompt)
     return g, m
 
 
@@ -157,7 +186,8 @@ def build_enlargement() -> tuple[dict, dict]:
         "output": [b("129", "filename_prefix")],
     }, labels={"image_in": "Picture to enlarge"},
         notes="Enlarges and restores a photo to the chosen size. "
-              "Very large sizes need a lot of graphics memory.")
+              "Very large sizes need a lot of graphics memory.",
+        expose=["image_in"], fixed_prompt=True)
     return g, m
 
 
@@ -171,6 +201,9 @@ def build_outpainting() -> tuple[dict, dict]:
     g["136:129"]["inputs"]["width"] = ["136:131", 0]
     g["136:129"]["inputs"]["height"] = ["136:131", 1]
     g["9"]["inputs"]["filename_prefix"] = "minimax_h3_image_outpaint"
+    # Where the photo sits in the new frame; the padding goes on the other
+    # sides. Centred unless the user picks otherwise.
+    g["136:129"]["inputs"]["crop_position"] = "center"
     # The PE must stay on for outpainting (it describes what fills the black
     # border), so it is not offered as a choice.
     m = manifest("MiniMax H3 Image - Outpainting", {
@@ -180,10 +213,12 @@ def build_outpainting() -> tuple[dict, dict]:
         "ratio": [b("136:131", "aspect_ratio")],
         "megapixels": [b("136:131", "megapixels")],
         "seed": [b("38", "seed")],
+        "position": [b("136:129", "crop_position")],
         "output": [b("9", "filename_prefix")],
     }, labels={"image_in": "Picture to expand"},
-        notes="Choose the new shape; the picture is padded to it and the "
-              "border is filled in. The prompt helper always runs here.")
+        notes="Choose the new shape and where the photo sits in it; the rest "
+              "is filled in. The prompt helper always runs here.",
+        expose=["image_in", "position"], fixed_prompt=True, free_ratio=True)
     return g, m
 
 
@@ -220,6 +255,7 @@ def build_ten_refs() -> tuple[dict, dict]:
     })
     m = manifest("MiniMax H3 Image - 10 Reference Photos", bindings, labels=labels,
                  optional=[f"image_in_{n}" for n in range(2, 11)],
+                 reveal=["image_in"] + [f"image_in_{n}" for n in range(2, 11)],
                  notes="Name the pictures in the prompt as <Picture 1>, "
                        "<Picture 2>… 4 MP is a quick draft; 16 MP needs 16 GB "
                        "of graphics memory. The model is made for 6 steps.")
@@ -231,12 +267,11 @@ def build_layout() -> tuple[dict, dict]:
 
     The original drew its boxes in an H3BBoxCanvas node and had H3LayoutPrompt
     write the layout text, from a pack that cannot be installed reliably. Here
-    EasyAI's own box editor draws the boxes; EasyAI then
-
-    * draws them, numbered and coloured, onto the scene (or a plain canvas) -
-      that picture is loaded as <Picture 1>, as the canvas preview was before;
-    * writes the layout as text (the "layout" input), joined to the user's
-      prompt - as H3LayoutPrompt's "relational" mode did.
+    EasyAI's own box editor draws the boxes, and EasyAI writes them as plain
+    placement sentences (the "layout" input) joined to the user's prompt - as
+    H3LayoutPrompt's "relational" mode did. No drawing of the boxes is sent:
+    tested on 0.45.0, the model copies a drawing's boxes into the result, and
+    prints any coordinates it is given onto the picture.
 
     The rest is the original: uncensored text encoder, every reference resized
     to 2 MP and a multiple of 32, 8 steps, euler / beta. Its prompt helper is
@@ -273,16 +308,18 @@ def build_layout() -> tuple[dict, dict]:
         g["32"]["inputs"][f"images.image_{slot_index}"] = [multiple, 0]
 
     g["95"] = {"class_type": "ResolutionSelector", "inputs": {
-        "aspect_ratio": "16:9 (Widescreen)", "megapixels": 3, "multiple": 32},
+        "aspect_ratio": "16:9 (Widescreen)", "megapixels": 16, "multiple": 32},
         "_meta": {"title": "Resolution Selector"}}
     g["32"] = {"class_type": "MiniMaxH3ImageConditioning", "inputs": {
         "prompt": ["37", 0], "width": ["95", 0], "height": ["95", 1],
         "clip": ["30", 0], "vae": ["31", 0]},
         "_meta": {"title": "MiniMax H3 Image Conditioning"}}
-    picture("100", "Picture 1 - layout drawn by EasyAI", 1)
+    # The scene, when there is one, is <Picture 1> - the picture being
+    # edited - and the references are <Picture 2> and <Picture 3>. No drawing
+    # of the boxes is sent: the model copies one into the result.
+    picture("130", "Picture 1 - the scene", 1)
     picture("110", "Picture 2", 2)
     picture("120", "Picture 3", 3)
-    picture("130", "Scene (boxes are drawn on it)", 4)
 
     # Words: the layout text, then the user's own prompt.
     g["45"] = {"class_type": "PrimitiveStringMultiline", "inputs": {"value": ""},
@@ -297,7 +334,7 @@ def build_layout() -> tuple[dict, dict]:
     for nid in ("34", "35", "36", "39", "40", "41", "44", "37"):
         keep(nid, edit)
     g["40"]["inputs"]["replace"] = ["46", 0]
-    g["34"]["inputs"]["images.image1"] = ["100b", 0]
+    g["34"]["inputs"]["images.image1"] = ["130b", 0]
     g["41"]["inputs"]["on_false"] = ["46", 0]
     g["61"] = boolean("Enable PE?", False)
     g["41"]["inputs"]["switch"] = ["61", 0]
@@ -320,17 +357,18 @@ def build_layout() -> tuple[dict, dict]:
         "megapixels": [b("95", "megapixels")],
         "seed": [b("38", "seed")],
         "enhancer": [b("44", "json_string")],
-        "boxes": [b("100", "image")],
+        "boxes": [b("45", "value")],
         "layout": [b("45", "value")],
         "output": [b("9", "filename_prefix")],
     }, labels={
-        "image_in": "Scene - the boxes are drawn on it",
+        "image_in": "Picture 1 - the scene to edit (optional)",
         "image_in_2": "Picture 2",
         "image_in_3": "Picture 3",
     }, optional=["image_in", "image_in_2", "image_in_3"],
         notes="Draw boxes and say what goes in each, e.g. \"picture 2 a man "
-              "lying on the sofa\". EasyAI draws them as <Picture 1>. Uses the "
-              "uncensored text encoder.")
+              "lying on the sofa\". The scene is <Picture 1>, the references "
+              "<Picture 2> and <Picture 3>. 16 MP follows the layout best. Uses "
+              "the uncensored text encoder.")
     return g, m
 
 
@@ -350,12 +388,64 @@ BUILDS = {
     "MiniMax H3 Image - Photo Repair - GarionHK": lambda: build_edit(
         "image_minimax_h3_image_i2i Photo Repair- GarionHK api.json",
         "MiniMax H3 Image - Photo Repair",
-        "Restores old or damaged photos."),
+        "Restores old or damaged photos.", pe=False, fixed_prompt=True),
     "MiniMax H3 Image - Enlargement - GarionHK": build_enlargement,
     "MiniMax H3 Image - Outpainting - GarionHK": build_outpainting,
     "MiniMax H3 Image - 10 Reference Photos - GarionHK": build_ten_refs,
     "MiniMax H3 Image - Layout Edit (boxes) - GarionHK": build_layout,
 }
+
+
+def lift_size_limits(graph: dict, man: dict) -> None:
+    """Let every workflow reach 50 megapixels.
+
+    ResolutionSelector and a "scale total pixels" resize both refuse more than
+    16 MP, so Text to Image's 50 was rejected outright (the originals did this
+    arithmetic in pysssss MathExpression nodes, which have no such limit).
+
+    * A ResolutionSelector stays as the record of the shape and budget - EasyAI
+      reads it to work out the size, exactly as the node would - but nothing is
+      wired to it any more: width and height go in as plain numbers, which
+      EasyAI writes. ComfyUI only checks nodes that lead to an output, so its
+      16 MP limit no longer applies.
+    * A "scale total pixels" resize is followed by a "scale by multiplier" one.
+      EasyAI keeps the first within 16 MP and lets the second make up the rest
+      (see app.workflows.patch.lift_total_pixels).
+    """
+    sys.path.insert(0, str(ROOT))
+    from app.ratios import solve_for
+
+    bindings = man["bindings"]
+    for ratio in bindings.get("ratio", []):
+        rs = ratio["node"]
+        node = graph[rs]
+        if node["class_type"] != "ResolutionSelector":
+            continue
+        shape = node["inputs"]["aspect_ratio"].split(" ")[0]
+        size = solve_for(shape, float(node["inputs"]["megapixels"]),
+                         int(node["inputs"]["multiple"]))
+        for nid, other in graph.items():
+            for field, value in other["inputs"].items():
+                if value in ([rs, 0], [rs, 1]):
+                    axis = "width" if value[1] == 0 else "height"
+                    other["inputs"][field] = size[value[1]]
+                    bindings.setdefault(axis, []).append(b(nid, field))
+
+    for budget in bindings.get("megapixels", []):
+        nid = budget["node"]
+        node = graph[nid]
+        if (node["class_type"] != "ResizeImageMaskNode"
+                or node["inputs"].get("resize_type") != "scale total pixels"):
+            continue
+        extra = f"{nid}x"
+        for other in graph.values():
+            for field, value in other["inputs"].items():
+                if value == [nid, 0]:
+                    other["inputs"][field] = [extra, 0]
+        graph[extra] = {"class_type": "ResizeImageMaskNode", "inputs": {
+            "resize_type": "scale by multiplier", "resize_type.multiplier": 1.0,
+            "scale_method": "lanczos", "input": [nid, 0]},
+            "_meta": {"title": "Past 16 MP (set by EasyAI)"}}
 
 
 def check(graph: dict) -> list[str]:
@@ -374,6 +464,7 @@ def write_all(target: Path = TARGET) -> list[Path]:
     written = []
     for stem, build in BUILDS.items():
         graph, man = build()
+        lift_size_limits(graph, man)
         problems = check(graph)
         if problems:
             raise SystemExit(f"{stem}: broken links: {problems}")
@@ -385,7 +476,30 @@ def write_all(target: Path = TARGET) -> list[Path]:
     return written
 
 
+def record_shipped(written: list[Path]) -> Path:
+    """Add this build's manifests to the list of every manifest ever shipped.
+
+    The program replaces an installed manifest only while it is still exactly
+    one of these, so a newer workflow never runs with an older manifest and a
+    manifest changed in Set up... is left alone (app.config).
+    """
+    sys.path.insert(0, str(ROOT))
+    from app.config import SHIPPED_MANIFESTS, manifest_fingerprint
+
+    ledger = ROOT / "workflows" / SHIPPED_MANIFESTS
+    try:
+        known = set(json.loads(ledger.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        known = set()
+    known |= {manifest_fingerprint(p.read_bytes()) for p in written
+              if p.name.endswith(".manifest.json")}
+    ledger.write_text(json.dumps(sorted(known), indent=2) + "\n", encoding="utf-8")
+    return ledger
+
+
 if __name__ == "__main__":
-    for path in write_all():
+    written = write_all()
+    for path in written:
         print("wrote", path.relative_to(ROOT))
+    print("wrote", record_shipped(written).relative_to(ROOT))
     sys.exit(0)

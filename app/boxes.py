@@ -253,14 +253,18 @@ def layout_extent(layout: dict) -> tuple[int, int]:
     return int(math.ceil(half_w * 2)), int(math.ceil(half_h * 2))
 
 
-# --- MiniMax H3 Image layouts: drawn as a picture, described in words ---------
-# H3 Image has no layout node. Its bbox workflow showed the model a picture
-# with the boxes drawn on it - <Picture 1> - and wrote the layout out as text
-# beside the prompt. EasyAI does both itself: render_layout() draws the
-# picture, h3_layout_text() writes the words, and parse_h3_layout() reads the
-# words back so a finished picture's boxes can be opened again.
+# --- MiniMax H3 Image layouts: told in words ----------------------------------
+# H3 Image has no layout node, and it copies whatever it is shown: a picture
+# with boxes drawn on it comes back with the boxes in it, and coordinates in
+# the prompt come back printed on the picture. What it follows is plain
+# placement in words - "a shop sign high up on the right" - which is what the
+# original bbox workflow's H3LayoutPrompt ("relational" mode) wrote. So:
+#
+# * h3_layout_prose() is what the model reads;
+# * h3_layout_text() is the exact record - percentages, kinds - kept beside it
+#   in the saved picture, so parse_h3_layout() can open the boxes again.
 
-#: The canvas colours the original H3 bbox node used, in box order.
+#: Colour names for the record, in box order.
 H3_COLOURS = (
     ("red", "#e53935"), ("green", "#43a047"), ("blue", "#1e88e5"),
     ("orange", "#fb8c00"), ("purple", "#8e24aa"), ("teal", "#00897b"),
@@ -268,10 +272,8 @@ H3_COLOURS = (
     ("grey", "#757575"),
 )
 
-H3_LAYOUT_HEADER = (
-    "Layout: <Picture 1> is a layout sketch. Each numbered, coloured box marks "
-    "where something goes in the final picture. Follow the layout, and do not "
-    "draw the boxes, their numbers or their outlines.")
+#: The first line of the record. Read a prompt shows it, so it says what it is.
+H3_LAYOUT_HEADER = "Layout boxes (EasyAI):"
 
 _H3_LINE = re.compile(
     r"^Box (\d+) \(([a-z]+), [^;]*; x (\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)%, "
@@ -303,10 +305,10 @@ def _pct(value: float) -> str:
 
 
 def h3_layout_text(boxes: list[Box]) -> str:
-    """The layout as words, one line per box, numbered as they are drawn.
+    """The exact record of a layout, one line per box, in the order drawn.
 
-    The percentages say exactly where each box is; the words say it the way a
-    person would, which is what H3LayoutPrompt's "relational" mode gave.
+    Kept in the saved picture beside the words the model read, so Read a
+    prompt can put every box back where it was.
     """
     if not boxes:
         return ""
@@ -323,6 +325,44 @@ def h3_layout_text(boxes: list[Box]) -> str:
             f"x {_pct(box.x)}-{_pct(box.x + box.w)}%, "
             f"y {_pct(box.y)}-{_pct(box.y + box.h)}%){tag}: {what}")
     return "\n".join(lines)
+
+
+_DOWN = {"top": "upper", "middle": "middle", "bottom": "lower"}
+
+
+def _where(box: Box) -> str:
+    """Where a box sits, as a person would say it: "lower left", "centre"."""
+    cx, cy = box.x + box.w / 2, box.y + box.h / 2
+    across = "left" if cx < 1 / 3 else "right" if cx > 2 / 3 else "centre"
+    down = "top" if cy < 1 / 3 else "bottom" if cy > 2 / 3 else "middle"
+    if across == "centre":
+        return {"top": "top centre", "middle": "centre", "bottom": "bottom centre"}[down]
+    return f"{_DOWN[down]} {across}"
+
+
+def _share(fraction: float) -> str:
+    """A share of the width or height in words - never a number, which the
+    model would print onto the picture."""
+    for limit, words in ((0.15, "a small part"), (0.3, "about a quarter"),
+                         (0.42, "about a third"), (0.6, "about half"),
+                         (0.8, "about two thirds")):
+        if fraction < limit:
+            return words
+    return "nearly all"
+
+
+def h3_layout_prose(boxes: list[Box]) -> str:
+    """The layout as the model reads it: one plain sentence per box."""
+    sentences = []
+    for box in boxes:
+        box = box.clamped()
+        what = box.desc.strip() or "something"
+        if box.kind == "text" and box.text.strip():
+            what += f' with the words "{box.text.strip()}"'
+        sentences.append(
+            f"Place {what} in the {_where(box)} of the picture, taking "
+            f"{_share(box.w)} of its width and {_share(box.h)} of its height.")
+    return " ".join(sentences)
 
 
 def parse_h3_layout(text: str) -> list[Box]:
@@ -353,58 +393,3 @@ def split_h3_prompt(text: str) -> tuple[str, list[Box]]:
         return text, []
     layout, _sep, rest = text.partition("\n\n")
     return rest.strip(), parse_h3_layout(layout)
-
-
-def render_layout(boxes: list[Box], size: tuple[int, int],
-                  background: str | None = None, out_path=None):
-    """Draw the boxes, numbered and in their colours, as <Picture 1>.
-
-    On the scene picture when there is one - scaled to ``size`` - otherwise on
-    a plain grey canvas of that size. Returns the path written (a PNG).
-    """
-    from pathlib import Path as _Path
-
-    from PIL import Image, ImageDraw, ImageFont, ImageOps
-
-    width, height = max(64, int(size[0])), max(64, int(size[1]))
-    if background:
-        with Image.open(background) as source:
-            canvas = ImageOps.exif_transpose(source).convert("RGB")
-        canvas = canvas.resize((width, height), Image.LANCZOS)
-    else:
-        canvas = Image.new("RGB", (width, height), (128, 128, 128))
-    draw = ImageDraw.Draw(canvas)
-    line = max(3, round(min(width, height) / 200))
-    font_size = max(18, round(min(width, height) / 22))
-    try:
-        font = ImageFont.truetype("arialbd.ttf", font_size)
-    except OSError:
-        try:
-            font = ImageFont.load_default(size=font_size)
-        except TypeError:
-            font = ImageFont.load_default()
-
-    for index, box in enumerate(boxes):
-        box = box.clamped()
-        _name, colour = h3_colour(index)
-        left, top = round(box.x * width), round(box.y * height)
-        right = min(width - 1, round((box.x + box.w) * width))
-        bottom = min(height - 1, round((box.y + box.h) * height))
-        draw.rectangle((left, top, right, bottom), outline=colour, width=line)
-        label = str(index + 1)
-        tag = draw.textbbox((0, 0), label, font=font)
-        pad = max(4, line * 2)
-        tag_w, tag_h = tag[2] - tag[0] + pad * 2, tag[3] - tag[1] + pad * 2
-        draw.rectangle((left, top, left + tag_w, top + tag_h), fill=colour)
-        draw.text((left + pad - tag[0], top + pad - tag[1]), label,
-                  fill="white", font=font)
-
-    if out_path is None:
-        import tempfile
-        handle = tempfile.NamedTemporaryFile(
-            prefix="h3_layout_", suffix=".png", delete=False)
-        handle.close()
-        out_path = handle.name
-    out_path = _Path(out_path)
-    canvas.save(out_path, "PNG")
-    return out_path

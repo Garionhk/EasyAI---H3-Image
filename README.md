@@ -49,26 +49,48 @@ Files that are already there are never downloaded again.
 | Text to Image | Type what you want. |
 | Text to Image Uncensored | The same, with the uncensored text encoder. |
 | Edit | Change a picture; refer to it as `<picture 1>`. |
-| Photo Repair | Restore an old or damaged photo. |
+| Photo Repair | Restore an old or damaged photo. Runs without the prompt helper. |
 | Enlargement | Enlarge and restore a photo to a chosen size. |
-| Outpainting | Pad a picture to a new shape and fill in the border. |
+| Outpainting | Pad a picture to a new shape and fill in the border. Pick a shape button or drag the **Tall ↔ Wide** slider for any shape from 1:4 to 4:1, and choose where the photo sits: centre, top, bottom, left or right. |
 | 10 Reference Photos | Up to ten pictures, named `<Picture 1>` … `<Picture 10>`. |
 | Layout Edit (boxes) | Draw boxes to say what goes where (see below). |
+
+Photo Repair, Enlargement and Outpainting each do one job, so their prompt box shows
+the workflow's own instruction, read-only - there is nothing to type.
+
+H3 Image makes pictures only: there is no Video or Prompt Helper tab.
+
+10 Reference Photos shows one picture box at a time; the next appears once the one
+before holds a photo. The picture boxes of 10 Reference Photos and Layout Edit scroll,
+and Layout Edit's box editor draws on a black canvas.
+
+When H3 Image closes it also closes EasyAI's ComfyUI, unless EasyAI or EasyAIEdit is
+still open. H3 Image always uses EasyAI's ComfyUI settings; change them in EasyAI.
 
 ### Layout Edit: boxes, the MOSS Image way
 
 The original bbox workflow drew its boxes in a ComfyUI canvas node from a pack that
 cannot be installed reliably. Here, as for MOSS Image in EasyAI, the boxes are drawn
-in EasyAI's own box editor (**Draw boxes…**). When the job runs, EasyAI:
+in EasyAI's own box editor (**Draw boxes…**), and EasyAI tells the model the layout
+in plain words in front of your prompt: "Place a shop sign with the words "OPEN" in
+the upper right of the picture, taking about a third of its width…".
 
-- draws the numbered, coloured boxes onto the scene picture (or onto a plain canvas
-  when there is no scene) and sends that as `<Picture 1>`;
-- writes the layout as words in front of your prompt, one line per box, with its
-  colour, place and exact position.
+Only words are sent. Tested on ComfyUI 0.45.0, H3 Image copies whatever it is
+shown: a picture with the boxes drawn on it comes back with the boxes in it, and
+coordinates in the prompt come back printed on the picture. Plain placement words
+it follows.
 
-Say what goes in each box, naming the reference pictures: "picture 2 a man lying on
-the sofa". Up to two references (Pictures 2 and 3) and the clean scene (Picture 4)
-can be attached. **Read a prompt** gives the boxes back from a finished picture.
+The scene, if you attach one, is `<Picture 1>` - the picture being edited - and the
+references are Pictures 2 and 3. Say what goes in each box, naming them: "picture 2
+a man lying on the sofa". The exact boxes are saved inside the finished picture, so
+**Read a prompt** puts them back in the box editor.
+
+## Picture size
+
+Every workflow runs between 4 and 50 megapixels (ComfyUI's megapixels: 1024 × 1024
+pixels each, so Text to Image's 47.7 is the original's 50 million pixels). Pictures
+that are edited - Edit, Photo Repair, Layout Edit - need more than 4: at 4 MP the
+model mostly hands the picture back unchanged, so they open at 16.
 
 ## Changes to the source workflows
 
@@ -82,6 +104,11 @@ prompt helper's system prompt for the user's prompt in these graphs), it:
   core nodes count 1024 × 1024, so the values are converted: 50 → 47.7, 8 → 7.6;
 - drives every prompt-helper switch from an on/off node, which the
   "AI wording helper" box sets. Outpainting always runs its helper, as its note says;
+  Photo Repair has its helper taken out, so it sends its restoration instruction as
+  written and does not need the helper's model;
+- binds Outpainting's pad position (ImageResizeKJv2 `crop_position`) to the
+  "Where the photo sits" choice, and marks it `free_ratio`, so the shape slider's
+  width and height are written straight into the resize;
 - saves Enlargement with core SaveImage (PNG with its prompt inside) instead of a
   metadata-free JPEG, so Read a prompt works on it;
 - puts back the 10-reference workflow's pictures 3–10 (bypassed in the editor, so

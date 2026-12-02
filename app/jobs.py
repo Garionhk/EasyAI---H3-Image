@@ -24,7 +24,7 @@ from app.i18n import N, t
 from app.modes import MODES
 from app.workflows.loader import Workflow
 from app.workflows.patch import (
-    LAYOUT_PICTURE, GenerationRequest, apply as patch_apply, is_drawn_layout,
+    GenerationRequest, apply as patch_apply,
 )
 
 
@@ -154,21 +154,6 @@ class JobWorker(QThread):
                 self.progress.emit(2, f"Sending {label.lower()}…")
             self.request.uploaded[key] = self.client.upload_file(self.request.files[key])
 
-        # MiniMax H3 Image's layout: draw the boxes as <Picture 1> and send it
-        # like any other picture.
-        if self.request.boxes and is_drawn_layout(self.workflow.graph, manifest):
-            if self._stopped():
-                return JobResult()
-            self.progress.emit(3, "Drawing the layout…")
-            drawing = render_layout_for(self.request)
-            try:
-                self.request.uploaded[LAYOUT_PICTURE] = self.client.upload_file(drawing)
-            finally:
-                try:
-                    Path(drawing).unlink()
-                except OSError:
-                    pass
-
         # 2. Patch a copy of the graph.
         graph, report = patch_apply(self.workflow.graph, manifest, self.request,
                                     ratio_options=self.ratio_options)
@@ -287,29 +272,3 @@ def _timestamp_stem(workflow_name: str) -> str:
     """EasyAI_2026-08-14_153012_Flux2Klein - sorts by time, says what made it."""
     stamp = _dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
     return f"{stamp}_{safe_name(workflow_name)}".strip("_")
-
-
-def render_layout_for(request) -> Path:
-    """Draw a request's layout boxes at the size the model will see them.
-
-    On the scene picture, at its own shape, when one is attached; otherwise on
-    a plain canvas in the chosen shape. About 2 megapixels either way - the
-    workflow resizes every picture to that before the model reads it.
-    """
-    from app.boxes import render_layout
-    from app.ratios import solve_for
-
-    scene = request.files.get("image_in")
-    if scene:
-        try:
-            from PIL import Image, ImageOps
-
-            with Image.open(scene) as picture:
-                width, height = ImageOps.exif_transpose(picture).size
-            scale = (2 * 1024 * 1024 / max(1, width * height)) ** 0.5
-            size = (int(width * scale), int(height * scale))
-        except OSError:
-            scene, size = None, solve_for(request.ratio or "1:1", 2.0, 32)
-    else:
-        size = solve_for(request.ratio or "1:1", 2.0, 32)
-    return Path(render_layout(list(request.boxes), size, background=scene))

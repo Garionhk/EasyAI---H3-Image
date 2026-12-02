@@ -83,6 +83,14 @@ class SettingsDialog(QDialog):
         self.server_edit.textChanged.connect(self._refresh_engine_hint)
         form.addRow(t("Address"), self.server_edit)
 
+        if getattr(self.cfg, "engine_source", None):
+            # The ComfyUI is EasyAI's: its settings decide it on every start.
+            for widget in (self.dir_row, self.launcher_combo, self.server_edit):
+                widget.setEnabled(False)
+            note = QLabel(t("Uses EasyAI's ComfyUI. Change it in EasyAI's settings."))
+            note.setWordWrap(True)
+            form.addRow("", note)
+
         self.auto_launch = QCheckBox(
             t("Start ComfyUI automatically when EasyAI opens"))
         self.auto_launch.setChecked(bool(self.cfg.get("auto_launch")))
@@ -91,8 +99,8 @@ class SettingsDialog(QDialog):
         self.stop_on_exit = QCheckBox(t("Close ComfyUI when EasyAI closes"))
         self.stop_on_exit.setToolTip(t(
             "Leaving it running keeps hold of the graphics card.\n\n"
-            "Only ever closes a ComfyUI that EasyAI started. One you opened "
-            "yourself is left alone."))
+            "Closes EasyAI's ComfyUI, unless EasyAI or EasyAIEdit is still "
+            "open and using it."))
         self.stop_on_exit.setChecked(bool(self.cfg.get("stop_engine_on_exit")))
         form.addRow("", self.stop_on_exit)
 
@@ -216,9 +224,10 @@ class SettingsDialog(QDialog):
 
     # -------------------------------------------------------------- saving
     def _save(self) -> None:
-        self.cfg.set("comfyui_dir", self.dir_row.value())
-        self.cfg.set("comfyui_launcher", self.launcher_combo.currentText().strip())
-        self.cfg.set("comfyui_server", self.server_edit.text().strip() or "127.0.0.1:8188")
+        if not getattr(self.cfg, "engine_source", None):
+            self.cfg.set("comfyui_dir", self.dir_row.value())
+            self.cfg.set("comfyui_launcher", self.launcher_combo.currentText().strip())
+            self.cfg.set("comfyui_server", self.server_edit.text().strip() or "127.0.0.1:8188")
         self.cfg.set("auto_launch", self.auto_launch.isChecked())
         self.cfg.set("stop_engine_on_exit", self.stop_on_exit.isChecked())
         self.cfg.set_folder("workflow_dir", self.workflow_row.value())

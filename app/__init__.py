@@ -5,7 +5,7 @@ ComfyUI that EasyAI set up. Everything that names the product reads it from
 here, so a rename is one edit.
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 #: The product's name, as shown in titles, dialogs and the About box.
 APP_NAME = "EasyAI - H3 Image"

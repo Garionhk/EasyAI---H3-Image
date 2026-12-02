@@ -91,8 +91,14 @@ def test_unknown_engine_falls_back_to_default():
     assert resolve("2:3", None) == resolve("2:3", "_default")
 
 
-def test_unknown_ratio_falls_back_to_square():
-    assert resolve("7:13", "flux2") == resolve("1:1", "flux2")
+def test_unreadable_ratio_falls_back_to_square():
+    assert resolve("sideways", "flux2") == resolve("1:1", "flux2")
+
+
+def test_any_written_ratio_is_honoured():
+    # The Outpainting shape slider sends shapes that are not in the list.
+    w, h = resolve("7:13", "flux2")
+    assert abs((w / h) / (7 / 13) - 1) < 0.03
 
 
 def test_solver_is_deterministic():

@@ -57,7 +57,7 @@ BINDING_KEYS = (
     + FILE_SLOTS
     + ("model", "lora", "lora_strength", "width", "height", "ratio",
        "megapixels", "seed", "length", "batch", "enhancer", "boxes", "layout",
-       "output")
+       "position", "output")
 )
 
 #: Bindings the user can be shown a control for.
@@ -188,6 +188,15 @@ class Manifest:
     ambiguous: list[str] = field(default_factory=list)
     autodetected: bool = True
     notes: str = ""
+    #: The workflow's own prompt is shown read-only and sent unchanged: the
+    #: workflow does one fixed job (enlarging, repairing, outpainting).
+    fixed_prompt: bool = False
+    #: File slots offered one at a time, in this order: the next appears once
+    #: the one before it holds a file, so the pictures never have a gap.
+    reveal: list[str] = field(default_factory=list)
+    #: The shape can be any width-to-height, set with a slider, not only the
+    #: listed shapes. Needs plain width and height inputs to write.
+    free_ratio: bool = False
     version: int = MANIFEST_VERSION
 
     # -- access ------------------------------------------------------------
@@ -301,6 +310,9 @@ class Manifest:
             "ambiguous": list(self.ambiguous),
             "autodetected": self.autodetected,
             "notes": self.notes,
+            **({"fixed_prompt": True} if self.fixed_prompt else {}),
+            **({"reveal": list(self.reveal)} if self.reveal else {}),
+            **({"free_ratio": True} if self.free_ratio else {}),
         }
 
     @staticmethod
@@ -320,6 +332,9 @@ class Manifest:
             ambiguous=[str(x) for x in (raw.get("ambiguous") or [])],
             autodetected=bool(raw.get("autodetected", True)),
             notes=str(raw.get("notes") or ""),
+            fixed_prompt=bool(raw.get("fixed_prompt", False)),
+            reveal=[str(x) for x in (raw.get("reveal") or [])],
+            free_ratio=bool(raw.get("free_ratio", False)),
             version=int(raw.get("version") or MANIFEST_VERSION),
         )
 

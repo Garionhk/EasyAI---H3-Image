@@ -10,6 +10,7 @@ LoadImage.
 from __future__ import annotations
 
 import copy
+import math
 import random
 import re
 from dataclasses import dataclass, field
@@ -17,7 +18,7 @@ from pathlib import Path
 
 from app.i18n import t
 from app.ratios import (
-    clamp_megapixels, read_node_profile, resolve, snap_to_output_grid, solve_for,
+    RATIOS, clamp_megapixels, read_node_profile, resolve, snap_to_output_grid, solve_for,
 )
 from app.workflows.manifest import (
     FILE_SLOTS, Binding, Manifest, loader_consumers,
@@ -29,6 +30,10 @@ MAX_SEED = 2 ** 53 - 1
 
 class PatchError(Exception):
     """A binding pointed at a node or input that isn't in the graph."""
+
+
+#: The places a picture can sit in a padded frame, as ImageResizeKJv2 names them.
+POSITIONS = ("center", "top", "bottom", "left", "right")
 
 
 @dataclass
@@ -60,6 +65,9 @@ class GenerationRequest:
     #: layout node is taken out so the prompt runs as plain text.
     boxes: list | None = None
     filename_prefix: str | None = None
+    #: Where the picture sits in a padded frame (Outpainting): "center",
+    #: "top", "bottom", "left" or "right". None leaves the workflow's own.
+    position: str | None = None
     #: Filled in by the job runner after uploading, keyed by the same slots.
     uploaded: dict[str, str] = field(default_factory=dict)
 
@@ -488,6 +496,40 @@ def bypass_enhancer(graph: dict, manifest: Manifest, prompt_text: str,
     return inlined
 
 
+#: ComfyUI's "scale total pixels" resize refuses more than this many megapixels.
+TOTAL_PIXELS_MAX = 16.0
+
+
+def lift_total_pixels(patched: dict, manifest: Manifest) -> None:
+    """Reach past the 16 MP a "scale total pixels" resize allows.
+
+    H3 Image goes to 50 megapixels. Its workflows follow such a resize with a
+    "scale by multiplier" one (tools/prepare_workflows.py adds it): the first
+    is held at 16 MP at most and the second scales the rest of the way - by
+    the square root, since it multiplies both sides. Within 16 MP the
+    multiplier is 1 and the picture is exactly as before.
+    """
+    for binding in manifest.all("megapixels"):
+        node = patched.get(binding.node) or {}
+        inputs = node.get("inputs") or {}
+        if (node.get("class_type") != "ResizeImageMaskNode"
+                or inputs.get("resize_type") != "scale total pixels"):
+            continue
+        budget = inputs.get(binding.input)
+        if not isinstance(budget, (int, float)):
+            continue
+        follower = next((n for n in patched.values()
+                         if n.get("class_type") == "ResizeImageMaskNode"
+                         and (n.get("inputs") or {}).get("resize_type") == "scale by multiplier"
+                         and n["inputs"].get("input") == [binding.node, 0]), None)
+        if follower is None:
+            continue
+        first = min(float(budget), TOTAL_PIXELS_MAX)
+        inputs[binding.input] = first
+        follower["inputs"]["resize_type.multiplier"] = round(
+            math.sqrt(float(budget) / first), 4)
+
+
 def _target_size(patched: dict, manifest: Manifest, request: GenerationRequest,
                  report: PatchReport, ratio_options: list[str] | None,
                  ) -> tuple[tuple[int, int] | None, bool]:
@@ -502,6 +544,14 @@ def _target_size(patched: dict, manifest: Manifest, request: GenerationRequest,
     if manifest.has("ratio"):
         binding = manifest.get("ratio")
         node = patched.get(binding.node) or {}
+        if request.ratio not in RATIOS and manifest.can_set_size:
+            # A free shape from the slider. The chooser node only knows its
+            # own list, so the size is worked out here, its way, and written
+            # straight into the width and height.
+            profile = read_node_profile(node)
+            if profile:
+                return (snap_to_output_grid(solve_for(request.ratio, *profile),
+                                            manifest.engine), False)
         current = str((node.get("inputs") or {}).get(binding.input, ""))
         option = match_ratio_option(request.ratio, ratio_options, current)
         if option is None:
@@ -554,7 +604,9 @@ def apply(graph: dict, manifest: Manifest, request: GenerationRequest,
             report.applied.append("enhancer:on")
 
     # --- text -------------------------------------------------------------
-    if request.prompt is not None and not prompt_already_written:
+    # A fixed-prompt workflow always runs with its own text.
+    if (request.prompt is not None and not prompt_already_written
+            and not manifest.fixed_prompt):
         _set(patched, manifest.all("prompt"), request.prompt, report, "prompt")
     if request.negative is not None:
         _set(patched, manifest.all("negative"), request.negative, report, "negative")
@@ -584,9 +636,10 @@ def apply(graph: dict, manifest: Manifest, request: GenerationRequest,
     # so hand it the number and let it do the arithmetic. Done first, so the
     # size worked out below reflects the new budget.
     if request.megapixels is not None and manifest.has("megapixels"):
-        budget = clamp_megapixels(request.megapixels)
+        budget = clamp_megapixels(request.megapixels, manifest.engine)
         if _set(patched, manifest.all("megapixels"), budget, report, "megapixels"):
             report.megapixels = budget
+    lift_total_pixels(patched, manifest)
 
     if request.ratio:
         target, chooser_set = _target_size(
@@ -617,6 +670,8 @@ def apply(graph: dict, manifest: Manifest, request: GenerationRequest,
         _set(patched, manifest.all("length"), int(request.length), report, "length")
     if request.batch is not None:
         _set(patched, manifest.all("batch"), int(request.batch), report, "batch")
+    if request.position and request.position in POSITIONS:
+        _set(patched, manifest.all("position"), request.position, report, "position")
     if request.filename_prefix:
         _set(patched, manifest.all("output"), request.filename_prefix, report, "output")
 
@@ -707,8 +762,8 @@ def apply_boxes(graph: dict, manifest: Manifest, request: GenerationRequest,
     if not isinstance(canvas, dict) or not isinstance(layout, dict):
         report.skipped.append("boxes: the box nodes are not in this workflow")
         return
-    if is_drawn_layout(graph, manifest):
-        _apply_drawn_layout(graph, manifest, request, report)
+    if is_written_layout(graph, manifest):
+        _apply_written_layout(graph, manifest, request, report)
         return
 
     if not request.boxes:
@@ -749,45 +804,38 @@ def apply_boxes(graph: dict, manifest: Manifest, request: GenerationRequest,
     report.applied.append(f"boxes:{len(request.boxes)}")
 
 
-#: Where the job runner leaves the uploaded layout drawing, in request.uploaded.
-LAYOUT_PICTURE = "_layout_picture"
+#: Where the exact boxes are kept in the saved picture: the layout node's
+#: _meta, which ComfyUI stores with the graph but never passes to the model.
+H3_LAYOUT_RECORD = "easyai_layout"
 
 
-def is_drawn_layout(graph: dict, manifest: Manifest) -> bool:
-    """MiniMax H3 Image's layout: the "boxes" binding is a picture loader.
+def is_written_layout(graph: dict, manifest: Manifest) -> bool:
+    """MiniMax H3 Image's layout: the boxes are told to the model in words.
 
-    There is no layout node; EasyAI draws the boxes as a picture and writes
-    them out as words (app.boxes.render_layout / h3_layout_text).
+    There is no layout node, so the "boxes" binding is the same text node as
+    the "layout" one: EasyAI writes the boxes into it as plain sentences
+    (app.boxes.h3_layout_prose), and it is joined to the user's prompt.
     """
-    binding = manifest.get("boxes")
-    node = graph.get(binding.node) if binding else None
-    return isinstance(node, dict) and str(node.get("class_type", "")).lower() == "loadimage"
+    boxes, layout = manifest.get("boxes"), manifest.get("layout")
+    if not (boxes and layout) or boxes.node != layout.node:
+        return False
+    node = graph.get(boxes.node)
+    return isinstance(node, dict) and str(node.get("class_type", "")) == "PrimitiveStringMultiline"
 
 
-def _apply_drawn_layout(graph: dict, manifest: Manifest, request: GenerationRequest,
-                        report: PatchReport) -> None:
+def _apply_written_layout(graph: dict, manifest: Manifest, request: GenerationRequest,
+                          report: PatchReport) -> None:
     from app import boxes as _boxes
 
-    canvas_binding, layout_binding = manifest.get("boxes"), manifest.get("layout")
-    uploaded = request.uploaded.get(LAYOUT_PICTURE)
-    if request.boxes and uploaded:
-        graph[canvas_binding.node]["inputs"][canvas_binding.input or "image"] = uploaded
-        graph[layout_binding.node]["inputs"][layout_binding.input or "value"] =             _boxes.h3_layout_text(request.boxes)
+    layout_binding = manifest.get("layout")
+    if request.boxes:
+        node = graph[layout_binding.node]
+        node["inputs"][layout_binding.input or "value"] = _boxes.h3_layout_prose(request.boxes)
+        node.setdefault("_meta", {})[H3_LAYOUT_RECORD] = _boxes.h3_layout_text(request.boxes)
         report.applied.append(f"boxes:{len(request.boxes)}")
         return
 
-    # No boxes: the drawing leaves the graph, like an optional picture the
-    # user skipped, and the prompt goes on without a layout in front of it.
-    touched: dict[tuple[str, str], int] = {}
-    _detach_loader(graph, canvas_binding.node, touched)
-    for (consumer_id, group), first in sorted(touched.items()):
-        _renumber_group(graph, consumer_id, group, first)
-    # The drawing's loader and the resizes between it and the model are now
-    # read by nothing; take them out so ComfyUI does not look for the file.
-    for node_id in list(graph):
-        if node_id in graph and not _readers(graph, node_id):
-            _drop_unread(graph, node_id)
-
+    # No boxes: the prompt goes on without a layout in front of it.
     layout_id = layout_binding.node
     for consumer_id, field_name in _readers(graph, layout_id):
         consumer = graph[consumer_id]

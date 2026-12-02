@@ -45,6 +45,18 @@
         "node": "9",
         "input": "filename_prefix"
       }
+    ],
+    "width": [
+      {
+        "node": "23:5",
+        "input": "width"
+      }
+    ],
+    "height": [
+      {
+        "node": "23:5",
+        "input": "height"
+      }
     ]
   },
   "labels": {},

@@ -300,6 +300,19 @@ def _normalise(name: str) -> str:
     return name.replace("\\", "/").strip().lower()
 
 
+def _basename(name: str) -> str:
+    return _normalise(name).rsplit("/", 1)[-1]
+
+
+def same_file_elsewhere(value: str, options: list[str]) -> str | None:
+    """The option with this file's name in another subfolder, if there is one."""
+    wanted = _basename(value)
+    for option in options:
+        if _basename(str(option)) == wanted:
+            return str(option)
+    return None
+
+
 def check(workflow: Workflow, caps: Capabilities) -> Workflow:
     """Fill in ``missing_nodes`` / ``missing_models`` on a workflow, in place."""
     workflow.missing_nodes = []
@@ -334,7 +347,15 @@ def check(workflow: Workflow, caps: Capabilities) -> Workflow:
             options = caps.model_options(class_type, field_name)
             if options is None:
                 continue
-            if _normalise(value) not in {_normalise(o) for o in options}:
+            if _normalise(value) in {_normalise(o) for o in options}:
+                continue
+            # The same file in another subfolder is the same model: Setup does
+            # not fetch a file EasyAI already has (Moss's prompt helper is
+            # H3's), so point the workflow at the copy that is there.
+            elsewhere = same_file_elsewhere(value, options)
+            if elsewhere:
+                node["inputs"][field_name] = elsewhere
+            else:
                 workflow.missing_models.append(value)
 
     workflow.checked = True

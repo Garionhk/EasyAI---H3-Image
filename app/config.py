@@ -24,17 +24,18 @@ def _sibling_settings() -> Path:
 
     A built copy sits inside EasyAI's folder, so EasyAI's settings file is
     right beside our exe. From a source checkout there is no installation to
-    be inside, so the developer's own copy is used; a missing file simply means
-    the defaults are kept.
+    be inside, so the installed EasyAI this program is set up against is used
+    (EASYAI_DIR overrides it); a missing file simply means our own settings
+    are kept.
     """
     if frozen():
         return install_dir() / "settings.json"
-    return Path(r"D:\Programming\EasyAI\settings.json")
+    return Path(os.environ.get("EASYAI_DIR") or r"D:\ai-tools\EasyAI") / "settings.json"
 
 
-#: EasyAI already knows where ComfyUI lives, so the first run borrows the
-#: answer rather than starting from a guess. A module-level constant so a test
-#: can replace it.
+#: EasyAI already knows where ComfyUI lives, and this program runs on EasyAI's
+#: ComfyUI, so EasyAI's answer is used on every start. A module-level constant
+#: so a test can replace it.
 SIBLING_SETTINGS = _sibling_settings()
 
 DEFAULTS = {
@@ -99,6 +100,9 @@ DEFAULTS = {
 
 SETTINGS_PATH = ROOT / "settings.json"
 
+#: The settings that say which ComfyUI to use. They always come from EasyAI.
+ENGINE_KEYS = ("comfyui_dir", "comfyui_launcher", "comfyui_server")
+
 #: Folder settings that default to a folder beside EasyAI.
 FOLDER_KEYS = ("workflow_dir", "output_dir")
 
@@ -119,6 +123,8 @@ class Config:
     def __init__(self, path: Path | str = SETTINGS_PATH):
         self.path = Path(path)
         self.data = dict(DEFAULTS)
+        #: EasyAI's settings.json when the ComfyUI details came from it.
+        self.engine_source: Path | None = None
         self.load()
 
     def load(self) -> None:
@@ -130,7 +136,7 @@ class Config:
                 # fall back to the shipped default.
                 self.data.update(stored)
         except FileNotFoundError:
-            self._borrow_engine_settings()
+            pass
         except (json.JSONDecodeError, OSError) as e:
             print(f"[config] could not read {self.path}: {e} - using defaults")
 
@@ -138,32 +144,31 @@ class Config:
         for key in SESSION_ONLY:
             self.data[key] = DEFAULTS[key]
 
+        self._follow_easyai()
         self._repair_moved_folders()
 
-    def _borrow_engine_settings(self) -> None:
-        """First run with EasyAI already set up: reuse its ComfyUI details.
+    def _follow_easyai(self) -> None:
+        """Use EasyAI's ComfyUI, as EasyAI's own settings describe it.
 
-        Read-only, and only the keys that describe the engine. EasyAI's own
-        settings file is never written to - the two programs share a ComfyUI,
-        not a configuration. Used once: from the moment this program has a
-        settings.json of its own, that file is the only one consulted.
+        Every start, not only the first: the two programs share one ComfyUI,
+        and a copy taken once goes stale the moment EasyAI is pointed at a new
+        ComfyUI - this program then starts a different, older one. Read-only:
+        EasyAI's settings file is never written to. Without it (EasyAI not
+        found) our own saved values are used.
         """
         try:
             with open(SIBLING_SETTINGS, "r", encoding="utf-8-sig") as f:
                 other = json.load(f)
         except (OSError, json.JSONDecodeError):
             return
-        if not isinstance(other, dict):
+        if not isinstance(other, dict) or not other.get("comfyui_dir"):
             return
-        borrowed = False
-        for key in ("comfyui_dir", "comfyui_launcher", "comfyui_server"):
+        for key in ENGINE_KEYS:
             if other.get(key):
                 self.data[key] = other[key]
-                borrowed = True
-        if borrowed:
-            # EasyAI already confirmed where ComfyUI is; no welcome needed.
-            self.data["first_run_done"] = True
-            print(f"[config] took the ComfyUI location from {SIBLING_SETTINGS}")
+        self.engine_source = Path(SIBLING_SETTINGS)
+        # EasyAI already confirmed where ComfyUI is; no welcome needed.
+        self.data["first_run_done"] = True
 
     def _repair_moved_folders(self) -> None:
         """Undo full paths left behind by a copy of EasyAI that has since moved.
@@ -257,21 +262,40 @@ class Config:
 def ensure_folders(cfg: Config) -> None:
     """Create the workflow and output trees so the user has somewhere to drop
     files, and put the workflows that shipped inside the exe in place."""
-    from app.modes import MODES
+    from app.modes import MODE_ORDER
 
-    for mode in MODES:
+    for mode in MODE_ORDER:
         cfg.workflow_dir(mode).mkdir(parents=True, exist_ok=True)
         cfg.output_dir(mode).mkdir(parents=True, exist_ok=True)
     copy_shipped_workflows(cfg.workflow_dir())
+
+
+#: Every manifest any version of the program has shipped, by fingerprint -
+#: written by tools/prepare_workflows.py, next to the workflow folders.
+SHIPPED_MANIFESTS = "shipped-manifests.json"
+
+
+def manifest_fingerprint(data: bytes) -> str:
+    """A manifest file's fingerprint, the same whichever line endings it has."""
+    import hashlib
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def shipped_manifests(shipped: Path) -> set[str]:
+    try:
+        return set(json.loads((Path(shipped) / SHIPPED_MANIFESTS).read_text("utf-8")))
+    except (OSError, ValueError, TypeError):
+        return set()
 
 
 def copy_shipped_workflows(target: Path, shipped: Path | None = None) -> int:
     """Copy the H3 workflows that came inside the program to where it reads them.
 
     Copied every start, as Setup does: they are the program's own files, and a
-    newer exe brings fixed ones. A manifest the user edited in Set up... is
-    kept - only workflow graphs and thumbnails are refreshed, and a manifest
-    only when none is there yet. Returns how many files were written.
+    newer exe brings fixed ones. A manifest is replaced only while it is still
+    exactly one this program shipped (SHIPPED_MANIFESTS lists them all), so a
+    newer graph never runs with an older manifest, and one the user changed in
+    Set up... is kept. Returns how many files were written.
     """
     from app.paths import resource_dir
 
@@ -281,13 +305,18 @@ def copy_shipped_workflows(target: Path, shipped: Path | None = None) -> int:
             return 0
     except OSError:
         return 0
+    untouched = shipped_manifests(shipped)
     written = 0
     for source in shipped.rglob("*"):
-        if not source.is_file():
+        if not source.is_file() or source.name == SHIPPED_MANIFESTS:
             continue
         destination = Path(target) / source.relative_to(shipped)
         if source.name.endswith(".manifest.json") and destination.exists():
-            continue
+            try:
+                if manifest_fingerprint(destination.read_bytes()) not in untouched:
+                    continue        # changed in Set up...: the user's now
+            except OSError:
+                continue
         data = source.read_bytes()
         try:
             if destination.is_file() and destination.read_bytes() == data:

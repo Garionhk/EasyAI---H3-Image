@@ -35,6 +35,33 @@ RATIOS: dict[str, tuple[int, int]] = {
 
 RATIO_ORDER = tuple(RATIOS.keys())
 
+#: How far a free shape (the Outpainting slider) may go: 1:4 to 4:1.
+FREE_RATIO_LIMIT = 4.0
+
+
+def parse_ratio(ratio: str | None) -> tuple[float, float]:
+    """(width part, height part) for an offered shape or any "W:H" text.
+
+    The shape chips use the names in RATIOS. The free-shape slider sends
+    numbers such as "1.85:1". Anything unreadable is treated as square.
+    """
+    if ratio in RATIOS:
+        return RATIOS[ratio]
+    match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)\s*", str(ratio or ""))
+    if match:
+        rw, rh = float(match.group(1)), float(match.group(2))
+        if rw > 0 and rh > 0:
+            return rw, rh
+    return RATIOS["1:1"]
+
+
+def free_ratio_text(value: float) -> str:
+    """The "W:H" text for a width-to-height number, e.g. 1.5 -> "1.5:1"."""
+    value = min(FREE_RATIO_LIMIT, max(1 / FREE_RATIO_LIMIT, float(value)))
+    if value >= 1:
+        return f"{round(value, 2):g}:1"
+    return f"1:{round(1 / value, 2):g}"
+
 
 @dataclass(frozen=True)
 class Engine:
@@ -53,6 +80,9 @@ class Engine:
     #: 1376x768 produced 1344x768, and 960x544 produced 960x512. MiniMax does
     #: not, so this is per engine rather than a blanket rule for video.
     output_grid: int | None = None
+    #: The megapixels this model is made for, as (lowest, highest). A budget
+    #: outside it is pulled back inside before it reaches the workflow.
+    megapixel_range: tuple[float, float] | None = None
 
 
 # --- Image engines --------------------------------------------------------
@@ -82,12 +112,11 @@ ENGINES: dict[str, Engine] = {
         "moss", "MOSS-Image", megapixels=2.0, multiple=16,
         min_side=512, max_side=2560,
     ),
-    # MiniMax H3 Image: sides in multiples of 32, and built for large
-    # pictures - its workflows run at 2 to 16 megapixels, and Text to Image
-    # higher still. The default budget is the 10-reference draft size.
+    # MiniMax H3 Image: sides in multiples of 32, and made for large
+    # pictures, 4 to 50 megapixels. 50 at 21:9 is about 11000 pixels wide.
     "minimax-h3-image": Engine(
         "minimax-h3-image", "MiniMax H3 Image", megapixels=4.0, multiple=32,
-        min_side=512, max_side=8192,
+        min_side=512, max_side=16384, megapixel_range=(4.0, 50.0),
     ),
     "krea2": Engine(
         "krea2", "Krea 2", megapixels=1.0, multiple=16,
@@ -201,7 +230,7 @@ def solve(ratio: str, engine: Engine) -> tuple[int, int]:
     exact ratio and from the target pixel budget. Ratio accuracy is weighted
     heavily so that ratios with an exact grid solution (2:3, 3:4, 9:16) get it.
     """
-    rw, rh = RATIOS[ratio]
+    rw, rh = parse_ratio(ratio)
     target_ratio = rw / rh
     target_area = engine.megapixels * 1_000_000
     m = engine.multiple
@@ -227,24 +256,37 @@ def solve(ratio: str, engine: Engine) -> tuple[int, int]:
     return best[1], best[2]
 
 
-#: The range the control offers. A workflow built outside it keeps its own
-#: value - several video workflows here sit at 0.4, and rounding them up would
-#: change a result their author tuned.
+#: The range the control offers when the model has no range of its own. A
+#: workflow built outside it keeps its own value - several video workflows sit
+#: at 0.4, and rounding them up would change a result their author tuned.
+#: MiniMax H3 Image has its own, 4 to 50 (Engine.megapixel_range).
 MEGAPIXEL_MIN = 0.5
-#: H3 Image is made for big pictures (the 10-reference workflow's full size is
-#: 16 MP), so the offered range goes that far.
 MEGAPIXEL_MAX = 16.0
 MEGAPIXEL_STEP = 0.1
 
-#: Absolute limits, enforced when writing into a workflow. Wider than the
-#: offered range on purpose: this is a guard against nonsense, not a policy.
+#: Absolute limits, enforced when writing into any workflow. Wider than the
+#: offered range on purpose: this is a guard against nonsense. The model's own
+#: range (Engine.megapixel_range) is applied on top.
 MEGAPIXEL_FLOOR = 0.05
 MEGAPIXEL_CEILING = 64.0
 
 
-def clamp_megapixels(value: float) -> float:
-    """Keep a budget within sane limits without overriding a deliberate choice."""
-    return round(min(MEGAPIXEL_CEILING, max(MEGAPIXEL_FLOOR, float(value))), 2)
+def clamp_megapixels(value: float, engine_key: str | None = None) -> float:
+    """Keep a budget within sane limits, and inside the model's own range."""
+    value = min(MEGAPIXEL_CEILING, max(MEGAPIXEL_FLOOR, float(value)))
+    engine = ENGINES.get(engine_key or "")
+    if engine and engine.megapixel_range:
+        low, high = engine.megapixel_range
+        value = min(high, max(low, value))
+    return round(value, 2)
+
+
+def megapixel_limits(engine_key: str | None) -> tuple[float, float]:
+    """The range the Detail control offers for this model."""
+    engine = ENGINES.get(engine_key or "")
+    if engine and engine.megapixel_range:
+        return engine.megapixel_range
+    return MEGAPIXEL_MIN, MEGAPIXEL_MAX
 
 
 def resolve(ratio: str, engine_key: str | None,
@@ -258,7 +300,7 @@ def resolve(ratio: str, engine_key: str | None,
     the default budget, so honouring them would silently ignore the request.
     """
     if ratio not in RATIOS:
-        ratio = "1:1"
+        ratio = free_ratio_text(_value(ratio))
     engine = get_engine(engine_key)
 
     if megapixels is not None:
@@ -270,6 +312,11 @@ def resolve(ratio: str, engine_key: str | None,
     if engine.overrides and ratio in engine.overrides:
         return engine.overrides[ratio]
     return solve(ratio, engine)
+
+
+def _value(ratio: str | None) -> float:
+    rw, rh = parse_ratio(ratio)
+    return rw / rh
 
 
 def _rebudget(engine: Engine, megapixels: float) -> Engine:
@@ -305,9 +352,7 @@ def solve_for(ratio: str, megapixels: float, multiple: int) -> tuple[int, int]:
     Verified against the live node across three ratios, four budgets and three
     rounding steps; see tests/test_megapixels.py.
     """
-    if ratio not in RATIOS:
-        ratio = "1:1"
-    rw, rh = RATIOS[ratio]
+    rw, rh = parse_ratio(ratio)
     multiple = max(1, int(multiple or 1))
     scale = math.sqrt(max(0.01, megapixels) * PIXELS_PER_MEGAPIXEL / (rw * rh))
     width = max(multiple, int(round(rw * scale / multiple)) * multiple)

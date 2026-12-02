@@ -50,8 +50,12 @@ def enhancer_graph():
 
 
 # --- the mode -------------------------------------------------------------
-def test_prompt_helper_is_a_tab():
-    assert "prompt-enhancer" in MODE_ORDER
+def test_h3_image_shows_only_the_image_tab():
+    """H3 Image makes pictures only: no Video tab, no Prompt Helper tab."""
+    assert MODE_ORDER == ("image",)
+
+
+def test_prompt_helper_mode_is_still_defined():
     mode = MODES["prompt-enhancer"]
     assert mode.produces_text
     assert not mode.uses_ratio
@@ -145,15 +149,15 @@ def test_send_asks_for_the_chosen_tab(tmp_path):
     seen = []
     tab.send_to_requested.connect(lambda key, text: seen.append((key, text)))
 
-    tab.send_combo.setCurrentIndex(tab.send_combo.findData("video"))
+    tab.send_combo.setCurrentIndex(tab.send_combo.findData("image"))
     tab._send_result()
-    assert seen == [("video", "A solitary fox.")]
+    assert seen == [("image", "A solitary fox.")]
 
 
 def test_send_offers_every_other_tab(tmp_path):
     tab = _tab(tmp_path)
     offered = [tab.send_combo.itemData(i) for i in range(tab.send_combo.count())]
-    assert offered == ["image", "video"], "and never itself"
+    assert offered == ["image"], "and never itself"
 
 
 def test_nothing_is_sent_when_there_is_no_result(tmp_path):

@@ -104,10 +104,10 @@ def test_the_megapixel_budget_reaches_the_chooser(group):
             continue
         graph, _ = patch_apply(wf.graph, wf.manifest,
                                GenerationRequest(prompt="x", ratio="1:1",
-                                                 megapixels=1.5),
+                                                 megapixels=6.0),
                                ratio_options=OPTIONS)
         binding = wf.manifest.get("megapixels")
-        assert graph[binding.node]["inputs"][binding.input] == 1.5, wf.name
+        assert graph[binding.node]["inputs"][binding.input] == 6.0, wf.name
 
 
 def test_a_workflow_with_both_a_chooser_and_literals_uses_the_chooser():

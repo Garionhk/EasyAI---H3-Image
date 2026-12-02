@@ -87,9 +87,21 @@ def test_a_megapixel_means_1024_squared_to_these_nodes():
 
 
 # --- the range ------------------------------------------------------------
-def test_range_is_half_to_sixteen():
-    """H3 Image goes to 16 MP (the 10-reference workflow's full size)."""
+def test_range_is_half_to_sixteen_without_a_model_range():
     assert (MEGAPIXEL_MIN, MEGAPIXEL_MAX) == (0.5, 16.0)
+
+
+def test_h3_image_is_offered_four_to_fifty():
+    from app.ratios import megapixel_limits
+    assert megapixel_limits("minimax-h3-image") == (4.0, 50.0)
+    assert megapixel_limits("flux2") == (0.5, 16.0)
+
+
+@pytest.mark.parametrize("given,expected", [
+    (1.0, 4.0), (3.9, 4.0), (4.0, 4.0), (16.0, 16.0), (47.7, 47.7), (50.0, 50.0), (60.0, 50.0),
+])
+def test_h3_image_budgets_stay_between_four_and_fifty(given, expected):
+    assert clamp_megapixels(given, "minimax-h3-image") == expected
 
 
 @pytest.mark.parametrize("given,expected", [

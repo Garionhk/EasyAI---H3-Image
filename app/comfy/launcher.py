@@ -304,6 +304,92 @@ class ComfyLauncher:
             pass
 
 
+    def stop_on_exit(self) -> bool:
+        """Close ComfyUI as this program exits.
+
+        The one we started, always. One that was already running is closed too
+        when it is plainly EasyAI's own ComfyUI - a local server whose Python
+        lives in the configured ComfyUI folder - and none of the EasyAI
+        programs that share it is still open. Returns whether one was closed.
+        """
+        if self.started_by_us and self.process and self.process.poll() is None:
+            self.stop()
+            return True
+        if sys.platform != "win32" or _sibling_running():
+            return False
+        host, _, port = self.client.server.rpartition(":")
+        if host.lower() not in ("127.0.0.1", "localhost", "::1", "[::1]") or not port.isdigit():
+            return False
+        pid = _listening_pid(int(port))
+        if not pid or not _runs_from(pid, self.comfyui_dir):
+            return False
+        try:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
+                           capture_output=True, timeout=15,
+                           creationflags=_CREATE_NO_WINDOW)
+        except (OSError, subprocess.SubprocessError):
+            return False
+        return True
+
+
+#: The programs that share EasyAI's ComfyUI. While one is open, closing the
+#: engine would pull it out from under that program's work.
+SIBLING_PROGRAMS = ("EasyAI.exe", "EasyAIEdit.exe")
+
+
+def _sibling_running() -> bool:
+    for name in SIBLING_PROGRAMS:
+        try:
+            out = subprocess.run(
+                ["tasklist", "/FI", f"IMAGENAME eq {name}", "/NH", "/FO", "CSV"],
+                capture_output=True, text=True, timeout=10,
+                creationflags=_CREATE_NO_WINDOW).stdout
+        except (OSError, subprocess.SubprocessError):
+            return True             # cannot tell: leave the engine alone
+        if f'"{name.lower()}"' in out.lower():
+            return True
+    return False
+
+
+def _listening_pid(port: int) -> int | None:
+    """The process listening on a local TCP port, from netstat."""
+    try:
+        out = subprocess.run(["netstat", "-ano", "-p", "TCP"],
+                             capture_output=True, text=True, timeout=10,
+                             creationflags=_CREATE_NO_WINDOW).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for line in out.splitlines():
+        parts = line.split()
+        if (len(parts) >= 5 and parts[3].upper() == "LISTENING"
+                and parts[1].rsplit(":", 1)[-1] == str(port) and parts[4].isdigit()):
+            return int(parts[4])
+    return None
+
+
+def _runs_from(pid: int, folder: Path) -> bool:
+    """Is this process's program inside the given folder?"""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        handle = kernel32.OpenProcess(0x1000, False, pid)   # QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        try:
+            size = wintypes.DWORD(1024)
+            buffer = ctypes.create_unicode_buffer(size.value)
+            if not kernel32.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)):
+                return False
+            image = Path(buffer.value)
+        finally:
+            kernel32.CloseHandle(handle)
+        return Path(folder).resolve() in image.resolve().parents
+    except (OSError, AttributeError, ValueError):
+        return False
+
+
 def default_comfyui_dir() -> str:
     """Best guess at a ComfyUI install, checked in order of likelihood."""
     candidates = [

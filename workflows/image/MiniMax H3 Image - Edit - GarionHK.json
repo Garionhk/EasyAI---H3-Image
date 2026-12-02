@@ -319,7 +319,7 @@
       "resize_type.multiple": 32,
       "scale_method": "area",
       "input": [
-        "56",
+        "56x",
         0
       ]
     },
@@ -394,6 +394,21 @@
       "title": "Compare Images",
       "cnr_id": "comfy-core",
       "ver": "0.45.0"
+    }
+  },
+  "56x": {
+    "class_type": "ResizeImageMaskNode",
+    "inputs": {
+      "resize_type": "scale by multiplier",
+      "resize_type.multiplier": 1.0,
+      "scale_method": "lanczos",
+      "input": [
+        "56",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Past 16 MP (set by EasyAI)"
     }
   }
 }

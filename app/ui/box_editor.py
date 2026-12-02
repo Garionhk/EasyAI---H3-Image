@@ -218,7 +218,7 @@ class BoxEditor(QDialog):
             self.scene.addItem(picture)
         else:
             page = self.scene.addRect(self._bounds, QPen(QColor("#6b7280"), 2),
-                                      QBrush(QColor("#f4f1ea")))
+                                      QBrush(QColor("#000000")))   # a black page, as H3 pads
             page.setZValue(-10)
         self.scene.selectionChanged.connect(self._on_selection)
 

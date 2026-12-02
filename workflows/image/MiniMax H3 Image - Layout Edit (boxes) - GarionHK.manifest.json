@@ -60,8 +60,8 @@
     ],
     "boxes": [
       {
-        "node": "100",
-        "input": "image"
+        "node": "45",
+        "input": "value"
       }
     ],
     "layout": [
@@ -75,10 +75,22 @@
         "node": "9",
         "input": "filename_prefix"
       }
+    ],
+    "width": [
+      {
+        "node": "32",
+        "input": "width"
+      }
+    ],
+    "height": [
+      {
+        "node": "32",
+        "input": "height"
+      }
     ]
   },
   "labels": {
-    "image_in": "Scene - the boxes are drawn on it",
+    "image_in": "Picture 1 - the scene to edit (optional)",
     "image_in_2": "Picture 2",
     "image_in_3": "Picture 3"
   },
@@ -98,5 +110,5 @@
   ],
   "ambiguous": [],
   "autodetected": false,
-  "notes": "Draw boxes and say what goes in each, e.g. \"picture 2 a man lying on the sofa\". EasyAI draws them as <Picture 1>. Uses the uncensored text encoder."
+  "notes": "Draw boxes and say what goes in each, e.g. \"picture 2 a man lying on the sofa\". The scene is <Picture 1>, the references <Picture 2> and <Picture 3>. 16 MP follows the layout best. Uses the uncensored text encoder."
 }

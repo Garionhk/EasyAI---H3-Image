@@ -70,7 +70,9 @@ MODES: dict[str, Mode] = {
     ),
 }
 
-MODE_ORDER = ("image", "video", "prompt-enhancer")
+#: The tabs shown. H3 Image makes pictures only: the video and prompt-helper
+#: modes stay defined for the shared code, but get no tab.
+MODE_ORDER = ("image",)
 
 
 def get_mode(key: str) -> Mode:

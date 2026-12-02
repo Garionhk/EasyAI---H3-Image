@@ -355,13 +355,15 @@ _BATCHERS = ("promptbatcher", "promptbatch", "promptlist", "textlist")
 
 
 def _h3_layout(graph: dict, prompt: str) -> str:
-    """The prompt as MiniMax H3 Image saw it, layout boxes included.
+    """The prompt with MiniMax H3 Image's layout boxes in front of it.
 
-    EasyAI's H3 layout workflow keeps the layout words in a node of their own
-    and joins them to the prompt as the picture is made. Joining them again
-    here lets "Use this" bring the boxes back into the box editor.
+    EasyAI's H3 layout workflow tells the model the layout in plain sentences,
+    in a node of their own joined to the prompt, and keeps the exact boxes in
+    that node's _meta. Putting that record in front of the prompt here lets
+    "Use this" bring the boxes back into the box editor.
     """
     from app import boxes as layout_boxes
+    from app.workflows.patch import H3_LAYOUT_RECORD
 
     for node in graph.values():
         if not (isinstance(node, dict) and node.get("class_type") == "StringConcatenate"):
@@ -369,9 +371,11 @@ def _h3_layout(graph: dict, prompt: str) -> str:
         inputs = node.get("inputs") or {}
         if _text_from(graph, inputs.get("string_b")) != prompt:
             continue
-        layout = _text_from(graph, inputs.get("string_a")) or ""
-        if layout.startswith(layout_boxes.H3_LAYOUT_HEADER):
-            return layout + "\n\n" + prompt
+        source = inputs.get("string_a")
+        layout_node = graph.get(source[0]) if isinstance(source, list) and source else None
+        record = ((layout_node or {}).get("_meta") or {}).get(H3_LAYOUT_RECORD) or ""
+        if record.startswith(layout_boxes.H3_LAYOUT_HEADER):
+            return record + "\n\n" + prompt
     return prompt
 
 
