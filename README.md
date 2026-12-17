@@ -3,7 +3,14 @@
 EasyAI for the **MiniMax H3 Image** workflows. It is a sibling of EasyAI, built from
 EasyAI's own code, so it looks and works the same way: the same tabs, the queue, the
 results gallery and the **Read a prompt** tab. It runs on the ComfyUI that EasyAI
-installed (made for **ComfyUI 0.45.0**).
+installed (made for **ComfyUI 0.48.2**).
+
+## What's new in v1.1.0
+
+- **ComfyUI 0.48.2**, the version EasyAI 1.3.0 installs and every Easy* program
+  now shares. All 8 H3 workflows were checked against it. On an older ComfyUI
+  Setup and the program say so and point at EasyAI Setup to update it; the
+  workflows themselves still need only 0.45.0 or newer.
 
 ## Installing
 

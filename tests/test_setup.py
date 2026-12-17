@@ -80,7 +80,8 @@ def test_install_into_a_fake_easyai_never_touches_its_settings(tmp_path, monkeyp
     (easyai / "EasyAI.exe").write_bytes(b"")
     comfy = tmp_path / "ComfyUI_windows_portable"
     (comfy / "ComfyUI" / "custom_nodes").mkdir(parents=True)
-    (comfy / "ComfyUI" / "comfyui_version.py").write_text('__version__ = "0.45.0"\n')
+    # The version EasyAI installs - see app.COMFYUI_VERSION.
+    (comfy / "ComfyUI" / "comfyui_version.py").write_text('__version__ = "0.48.2"\n')
     theirs = json.dumps({"comfyui_dir": str(comfy), "comfyui_launcher": "run.bat"})
     (easyai / "settings.json").write_text(theirs)
 
